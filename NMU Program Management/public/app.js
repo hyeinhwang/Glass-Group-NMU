@@ -1447,12 +1447,16 @@ function exportCsv(kind) {
   const sidebar = document.getElementById("sidebar");
   const toggle = sidebar?.querySelector(".rail-toggle");
   if (!sidebar || !toggle) return;
-  const setOpen = (open) => {
+  const setOpen = (open, suppressHover = !open) => {
+    sidebar.classList.toggle("rail-dismissed", !open && suppressHover);
+    if (open) sidebar.classList.remove("rail-dismissed");
     sidebar.classList.toggle("open", open);
     toggle.setAttribute("aria-expanded", String(open));
     toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
   };
   toggle.addEventListener("click", () => setOpen(!sidebar.classList.contains("open")));
+  sidebar.addEventListener("pointerleave", () => sidebar.classList.remove("rail-dismissed"));
+  sidebar.addEventListener("focusin", () => sidebar.classList.remove("rail-dismissed"));
   sidebar.addEventListener("click", (event) => { if (event.target.closest("[data-nav]")) { setOpen(false); event.target.closest("[data-nav]").blur(); } });
   // Escape closes the rail and hands focus back to the page.
   document.addEventListener("keydown", (event) => {
@@ -1460,7 +1464,7 @@ function exportCsv(kind) {
     setOpen(false);
     document.activeElement?.blur();
   });
-  document.addEventListener("click", (event) => { if (sidebar.classList.contains("open") && !sidebar.contains(event.target)) setOpen(false); });
+  document.addEventListener("click", (event) => { if (sidebar.classList.contains("open") && !sidebar.contains(event.target)) setOpen(false, false); });
 })();
 
 // ---------------------------------------------------------------- program trash
