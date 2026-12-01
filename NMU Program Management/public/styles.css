@@ -530,8 +530,7 @@ button.stat-card:hover .stat-more { text-decoration: underline; }
 
 /* ===== Sidebar as a hamburger rail (desktop/tablet) =====
    Collapsed to a 72px icon rail so the work area gets the full width. Hover, keyboard
-   focus or the ☰ button opens it over the page; it closes when you move back to work. */
-.rail-toggle { display: none; }
+   focus or a click on the NMU logo opens it over the page; it closes when you move back to work. */
 .brand-mark { display: none; }
 .brand-logo { padding: 0; border-radius: 0; background: transparent; }
 @media (min-width: 781px) {
@@ -543,12 +542,6 @@ button.stat-card:hover .stat-more { text-decoration: underline; }
   .sidebar:not(.rail-dismissed):is(:hover, :has(:focus-visible), .open) {
     width: 252px; box-shadow: 12px 0 32px rgba(20, 23, 70, .28); transition-delay: .12s;
   }
-  .rail-toggle {
-    display: grid; align-content: center; gap: 4px; width: 48px; height: 40px; margin: 0 0 14px; padding: 0 14px;
-    border: 0; border-radius: 8px; background: transparent; cursor: pointer;
-  }
-  .rail-toggle span { display: block; height: 2px; border-radius: 2px; background: #e6e7f3; }
-  .rail-toggle:hover { background: rgba(255,255,255,.08); }
   .brand { position: relative; min-height: 78px; padding: 0 4px 22px; }
   .brand-mark { display: block; position: absolute; left: 4px; top: 0; width: 40px; height: 40px; transition: opacity .12s ease; }
   .brand-logo, .brand-tagline { opacity: 0; transition: opacity .12s ease; white-space: nowrap; }
@@ -685,3 +678,23 @@ button.stat-card:hover .stat-more { text-decoration: underline; }
 @media (min-width: 781px) {
   .schedule-page .calendar-cell:not(.week) { min-height: clamp(72px, calc((100vh - 330px) / var(--weeks, 6)), 120px); }
 }
+
+/* The NMU logo is the rail's open/close button; every rail icon (Settings too) uses one size. */
+button.brand { width: 100%; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+button.brand:focus-visible { outline: 2px solid #9fdcf5; outline-offset: 2px; border-radius: 8px; }
+.nav-icon, .integration-status .settings-icon, .integration-status.connected .settings-icon {
+  flex: 0 0 26px; width: 26px; height: 26px; display: grid; place-items: center; font-size: 22px; line-height: 1;
+}
+@media (min-width: 781px) {
+  .brand { min-height: 72px; }
+  .brand-mark { left: 4px; top: 0; width: 40px; height: 40px; }
+  .nav-link, .sidebar:not(.rail-dismissed):is(:hover, :has(:focus-visible), .open) .nav-link { padding: 0 23px; }
+  .integration-status.settings-link, .sidebar:not(.rail-dismissed):is(:hover, :has(:focus-visible), .open) .integration-status.settings-link { padding: 12px 23px; gap: 14px; }
+  .nav-link .nav-pill { left: 40px; top: 5px; }
+  .nav-sync { left: 44px; top: 9px; }
+}
+/* Some glyphs draw smaller than others at the same font size; scale them so every icon looks the same size. */
+.nav-link[data-nav="overview"] .nav-icon { font-size: 30px; }
+.nav-link[data-nav="my-tasks"] .nav-icon { font-size: 25px; }
+.integration-status .settings-icon, .integration-status.connected .settings-icon { color: inherit; font-size: 23px; }
+.integration-status.settings-link { color: #babbd1; }

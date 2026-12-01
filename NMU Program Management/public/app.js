@@ -1442,12 +1442,13 @@ function exportCsv(kind) {
 }
 
 // ---------------------------------------------------------------- sidebar rail
-// The sidebar is an icon rail; hovering opens it. The ☰ button pins it open (for touch
-// and keyboard users) and closes it again; choosing a page closes a pinned rail.
+// The sidebar is an icon rail; hovering opens it. Clicking the NMU logo opens or closes
+// it (for touch and keyboard users too); choosing a page closes a pinned rail.
 (() => {
   const sidebar = document.getElementById("sidebar");
-  const toggle = sidebar?.querySelector(".rail-toggle");
+  const toggle = sidebar?.querySelector(".brand");
   if (!sidebar || !toggle) return;
+  const desktop = window.matchMedia("(min-width: 781px)");
   const setOpen = (open, suppressHover = !open) => {
     sidebar.classList.toggle("rail-dismissed", !open && suppressHover);
     if (open) sidebar.classList.remove("rail-dismissed");
@@ -1455,7 +1456,13 @@ function exportCsv(kind) {
     toggle.setAttribute("aria-expanded", String(open));
     toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
   };
-  toggle.addEventListener("click", () => setOpen(!sidebar.classList.contains("open")));
+  // Go by what the user sees: if the menu is showing (pinned, hovered or focused), the
+  // logo closes it; if it is still the narrow rail, the logo opens and pins it.
+  const looksOpen = () => sidebar.getBoundingClientRect().width > 120;
+  toggle.addEventListener("click", () => {
+    if (!desktop.matches) { setNavigation("overview"); return; } // phone menu: logo goes home
+    setOpen(!looksOpen());
+  });
   sidebar.addEventListener("pointerleave", () => sidebar.classList.remove("rail-dismissed"));
   sidebar.addEventListener("focusin", () => sidebar.classList.remove("rail-dismissed"));
   sidebar.addEventListener("click", (event) => { if (event.target.closest("[data-nav]")) { setOpen(false); event.target.closest("[data-nav]").blur(); } });
