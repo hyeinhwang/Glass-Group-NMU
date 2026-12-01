@@ -23,6 +23,9 @@ const roleLabel = {
   employee: "Employee",
   external_partner: "External Partner"
 };
+// Roles an admin can give a new account. External partners have no pages of their own
+// yet, so they are left out here (existing partner records in Airtable still work).
+const NEW_ACCOUNT_ROLES = ["employee", "program_manager", "admin"];
 
 // ------------------------------------------------------------------ authentication
 
@@ -408,7 +411,7 @@ async function handleApi(request, response, url) {
     if (password.length < 12 || password.length > 1024) {
       return send(response, 400, { error: "Passwords must be between 12 and 1,024 characters." });
     }
-    if (!roleLabel[role]) return send(response, 400, { error: "Choose a valid account role." });
+    if (!NEW_ACCOUNT_ROLES.includes(role)) return send(response, 400, { error: "Choose a valid account role." });
     if (model.users.some((account) => account.email === email)) return send(response, 409, { error: "An account with that email already exists." });
     const id = await store.createUser({ name, email, role, passwordHash: hashPassword(password) });
     return send(response, 201, { user: { id, name, email, role } });
