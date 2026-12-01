@@ -306,9 +306,10 @@ function renderMyTasks() {
     ${visible.map(([label, tasks]) => `<div class="section-label">${label} <span class="muted">(${tasks.length})</span></div>${tasks.length ? `<div class="task-list">${sortTasks(tasks).map((task) => taskRow(task,true)).join("")}</div>` : `<div class="task-list"><div class="empty-state"><strong>Nothing here right now</strong>${label==="Overdue"?"No overdue assigned work.":"Tasks will appear here as work is assigned."}</div></div>`}`).join("")}`;
 }
 function renderSchedule() {
-  return `${pageHeading("SCHEDULE", state.scheduleLayout === "calendar" ? "Calendar" : "Program timeline", state.scheduleLayout === "calendar" ? "" : "Your assigned task timeline. Completed tasks have a filled status marker.")}
-    <div class="toolbar"><div class="segmented-control" aria-label="Schedule layout"><button type="button" class="${state.scheduleLayout === "calendar" ? "active" : ""}" data-schedule-layout="calendar">Calendar view</button><button type="button" class="${state.scheduleLayout === "timeline" ? "active" : ""}" data-schedule-layout="timeline">Timeline view</button></div></div>
-    ${state.scheduleLayout === "calendar" ? renderCalendar() : renderTimeline()}`;
+  // The Calendar/Timeline switch sits on the title row so the month fits on one screen.
+  const toggle = `<div class="segmented-control" aria-label="Schedule layout"><button type="button" class="${state.scheduleLayout === "calendar" ? "active" : ""}" data-schedule-layout="calendar">Calendar view</button><button type="button" class="${state.scheduleLayout === "timeline" ? "active" : ""}" data-schedule-layout="timeline">Timeline view</button></div>`;
+  return `<div class="schedule-page">${pageHeading("SCHEDULE", state.scheduleLayout === "calendar" ? "Calendar" : "Program timeline", state.scheduleLayout === "calendar" ? "" : "Your assigned task timeline. Completed tasks have a filled status marker.", toggle)}
+    ${state.scheduleLayout === "calendar" ? renderCalendar() : renderTimeline()}</div>`;
 }
 function renderTimeline() {
   const assignedTasks = state.data.tasks.filter(isMine);
@@ -428,7 +429,7 @@ function renderCalendar() {
     <div class="calendar-legend">${legend}<span class="calendar-legend-item key"><span class="calendar-swatch solid"></span>Program day</span><span class="calendar-legend-item key"><span class="calendar-swatch soft"></span>Task deadline</span></div>
     <div class="calendar" role="grid" aria-label="${escapeHtml(heading)}">
       <div class="calendar-head">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((name) => `<div>${name}</div>`).join("")}</div>
-      <div class="calendar-grid">${cells}</div>
+      <div class="calendar-grid" style="--weeks:${Math.ceil(days / 7)}">${cells}</div>
     </div>`;
 }
 function renderTemplates() {
