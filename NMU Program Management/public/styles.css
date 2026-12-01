@@ -676,3 +676,12 @@ button.stat-card:hover .stat-more { text-decoration: underline; }
 @media (max-width: 780px) { .trash-row { flex-direction: column; align-items: flex-start; } }
 .team-chip input[type="checkbox"] { width: 16px; height: 16px; min-height: 0; flex: 0 0 16px; padding: 0; border: 0; box-shadow: none; }
 .team-chip span, .team-chip small { white-space: nowrap; }
+
+/* Schedule: title and view switch on one row; month rows share the remaining screen
+   height so the whole calendar fits without scrolling (within sensible limits). */
+.schedule-page .page-heading { align-items: center; margin-bottom: 16px; }
+.schedule-page .calendar-toolbar { margin-bottom: 8px; }
+.schedule-page .calendar-legend { margin-bottom: 8px; }
+@media (min-width: 781px) {
+  .schedule-page .calendar-cell:not(.week) { min-height: clamp(72px, calc((100vh - 330px) / var(--weeks, 6)), 120px); }
+}

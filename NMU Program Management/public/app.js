@@ -119,7 +119,7 @@ function progressMarkup(progress) {
   return `<div class="progress-wrap"><span class="progress-track"><span style="width:${Math.min(100, Math.max(0, progress))}%"></span></span><span class="progress-number">${progress}%</span></div>`;
 }
 function pageHeading(eyebrow, title, description, actions = "") {
-  return `<header class="page-heading"><div><h1>${escapeHtml(title)}</h1><p class="heading-copy">${escapeHtml(description)}</p></div>${actions ? `<div class="heading-actions">${actions}</div>` : ""}</header>`;
+  return `<header class="page-heading"><div><h1>${escapeHtml(title)}</h1>${description ? `<p class="heading-copy">${escapeHtml(description)}</p>` : ""}</div>${actions ? `<div class="heading-actions">${actions}</div>` : ""}</header>`;
 }
 function statCard(label, value, note, icon, tone = "", drill = "") {
   if (drill) return `<button type="button" class="stat-card clickable ${tone}" data-stat="${drill}" aria-haspopup="dialog"><div class="stat-top"><span>${escapeHtml(label)}</span></div><div class="stat-value">${escapeHtml(value)}</div><div class="stat-foot">${escapeHtml(note)} <span class="stat-more" aria-hidden="true">View list ›</span></div></button>`;
@@ -306,9 +306,10 @@ function renderMyTasks() {
     ${visible.map(([label, tasks]) => `<div class="section-label">${label} <span class="muted">(${tasks.length})</span></div>${tasks.length ? `<div class="task-list">${sortTasks(tasks).map((task) => taskRow(task,true)).join("")}</div>` : `<div class="task-list"><div class="empty-state"><strong>Nothing here right now</strong>${label==="Overdue"?"No overdue assigned work.":"Tasks will appear here as work is assigned."}</div></div>`}`).join("")}`;
 }
 function renderSchedule() {
-  return `${pageHeading("SCHEDULE", state.scheduleLayout === "calendar" ? "Calendar" : "Program timeline", "Switch between calendar and timeline layouts without leaving Schedule.")}
-    <div class="toolbar"><div class="segmented-control" aria-label="Schedule layout"><button type="button" class="${state.scheduleLayout === "calendar" ? "active" : ""}" data-schedule-layout="calendar">Calendar view</button><button type="button" class="${state.scheduleLayout === "timeline" ? "active" : ""}" data-schedule-layout="timeline">Timeline view</button></div></div>
-    ${state.scheduleLayout === "calendar" ? renderCalendar() : renderTimeline()}`;
+  // The Calendar/Timeline switch sits on the title row so the month fits on one screen.
+  const toggle = `<div class="segmented-control" aria-label="Schedule layout"><button type="button" class="${state.scheduleLayout === "calendar" ? "active" : ""}" data-schedule-layout="calendar">Calendar view</button><button type="button" class="${state.scheduleLayout === "timeline" ? "active" : ""}" data-schedule-layout="timeline">Timeline view</button></div>`;
+  return `<div class="schedule-page">${pageHeading("SCHEDULE", state.scheduleLayout === "calendar" ? "Calendar" : "Program timeline", state.scheduleLayout === "calendar" ? "" : "Your assigned task timeline. Completed tasks have a filled status marker.", toggle)}
+    ${state.scheduleLayout === "calendar" ? renderCalendar() : renderTimeline()}</div>`;
 }
 function renderTimeline() {
   const assignedTasks = state.data.tasks.filter(isMine);
@@ -324,7 +325,7 @@ function renderTimeline() {
     const key = date.toLocaleDateString(undefined,{month:"long",year:"numeric"});
     groups.set(key,[...(groups.get(key)||[]),task]);
   }
-  return `${pageHeading("SCHEDULE", "Program timeline", "Your assigned task timeline. Completed tasks have a filled status marker.")}
+  return `
     <div class="toolbar"><label class="compact-filter">Program<select data-schedule-program>${programs.length ? `<option value="all" ${state.scheduleProgram === "all" ? "selected" : ""}>All assigned programs</option>${programs.map((project)=>`<option value="${escapeHtml(project.id)}" ${state.scheduleProgram === project.id ? "selected" : ""}>${escapeHtml(project.name)}</option>`).join("")}` : `<option value="all">No assigned programs</option>`}</select></label></div>
     <div class="dashboard-grid"><section class="panel"><div class="panel-head"><div><h2 class="panel-title">Assigned deadlines</h2><p class="panel-subtitle">${tasks.length} assigned task${tasks.length === 1 ? "" : "s"}</p></div></div>${tasks.length ? [...groups.entries()].map(([month,items])=>`<div class="panel-head"><h3 class="panel-title">${escapeHtml(month)}</h3></div><div class="timeline-list">${items.map((task)=>`<div class="timeline-item ${isOverdue(task)?"overdue":""}"><time class="timeline-date">${dateLabel(task.dueDate,{month:"short",day:"numeric"})}</time><span class="timeline-marker ${task.status === "Completed" ? "completed" : ""}" aria-label="${task.status === "Completed" ? "Completed" : "Not completed"}"></span><div class="timeline-copy"><strong><button class="task-link" data-task="${escapeHtml(task.id)}">${escapeHtml(task.title)}</button></strong><small>${escapeHtml(task.projectName)} · ${escapeHtml(task.assigneeName || "Unassigned")}${task.milestone ? ` · ${escapeHtml(task.milestone)}` : ""} · ${task.isBlocked?"Blocked by prerequisite":task.status}</small></div></div>`).join("")}</div>`).join("") : `<div class="empty-state"><strong>No assigned deadlines</strong>Tasks assigned to you will appear here.</div>`}</section><section class="panel"><div class="panel-head"><div><h2 class="panel-title">Date changes</h2><p class="panel-subtitle">Preview and apply from a program workspace</p></div></div><div class="empty-state"><span class="empty-mark">◷</span><strong>Replan with a preview</strong>Open a program workspace and choose “Adjust dates” to preview how an updated program start date will shift outstanding tasks.</div></section></div>`;
 }
@@ -409,7 +410,7 @@ function renderCalendar() {
   }).join("");
   const legend = state.data.projects.filter((project) => programs.includes(project)).slice(0, 8)
     .map((project) => `<span class="calendar-legend-item"><span class="calendar-swatch" style="background:${colorFor.get(project.id).solid}"></span>${escapeHtml(project.name)}</span>`).join("");
-  return `${pageHeading("SCHEDULE", "Calendar", "Program dates and task deadlines by month or week. Click any item to open it.")}
+  return `
     <div class="calendar-toolbar">
       <div class="calendar-nav">
         <button type="button" class="icon-button bordered" data-calendar-step="-1" aria-label="Previous ${view}">‹</button>
@@ -428,7 +429,7 @@ function renderCalendar() {
     <div class="calendar-legend">${legend}<span class="calendar-legend-item key"><span class="calendar-swatch solid"></span>Program day</span><span class="calendar-legend-item key"><span class="calendar-swatch soft"></span>Task deadline</span></div>
     <div class="calendar" role="grid" aria-label="${escapeHtml(heading)}">
       <div class="calendar-head">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((name) => `<div>${name}</div>`).join("")}</div>
-      <div class="calendar-grid">${cells}</div>
+      <div class="calendar-grid" style="--weeks:${Math.ceil(days / 7)}">${cells}</div>
     </div>`;
 }
 function renderTemplates() {
