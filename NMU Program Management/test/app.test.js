@@ -532,6 +532,11 @@ test("NMU project, dependency, access, and timeline workflows", async (t) => {
         body: { name: "Team Member", email: "member@nmu.test", role: "employee", password: "member-test-password-456" }
       });
       assert.equal(duplicate.status, 409);
+      const partner = await authRequest("/api/users", {
+        method: "POST", cookie: adminCookie,
+        body: { name: "Host Partner", email: "partner@nmu.test", role: "external_partner", password: "partner-test-password-789" }
+      });
+      assert.equal(partner.status, 400, "new accounts cannot be external partners yet");
 
       const memberLogin = await authRequest("/api/auth/login", {
         method: "POST", body: { email: "member@nmu.test", password: "member-test-password-456" }
