@@ -395,7 +395,8 @@ export function createAirtableStore({ client, cacheMs = 15_000, schemaCacheMs = 
       id: record.id, user_id: linkedIds(record.fields?.[F.notifications.user])[0] || null,
       project_id: linkedIds(record.fields?.[F.notifications.session])[0] || null,
       message: textValue(record.fields?.[F.notifications.message]),
-      is_read: Boolean(record.fields?.[F.notifications.read]), created_at: record.createdTime
+      is_read: Boolean(record.fields?.[F.notifications.read]), created_at: record.createdTime,
+      from_id: linkedIds(record.fields?.[F.notifications.from])[0] || null
     }));
     const resources = resourceRecords.map((record) => {
       const f = record.fields || {};
@@ -520,6 +521,17 @@ export function createAirtableStore({ client, cacheMs = 15_000, schemaCacheMs = 
       ...(projectId ? { [F.notifications.session]: [projectId] } : {}), [F.notifications.read]: false
     } })));
   }
+  // A message from one teammate to others: one Notifications record per recipient, with
+  // From set to the sender. Type is set to "Message" only if the base's select offers it.
+  async function sendMessage({ fromId, toIds, projectId = null, message }) {
+    const typeField = await liveField(T.notifications, F.notifications.type);
+    const typeValue = ["singleSelect", "multipleSelects"].includes(typeField?.type) ? await optionalChoice(T.notifications, F.notifications.type, "Message") : undefined;
+    await create(T.notifications, toIds.map((userId) => ({ fields: {
+      [F.notifications.message]: message, [F.notifications.user]: [userId], [F.notifications.from]: [fromId],
+      ...(projectId ? { [F.notifications.session]: [projectId] } : {}), [F.notifications.read]: false,
+      ...(typeValue !== undefined ? { [F.notifications.type]: typeValue } : {})
+    } })));
+  }
   async function markNotificationRead(id) { await update(T.notifications, [{ id, fields: { [F.notifications.read]: true } }]); }
   async function updateTemplate(id, { name, description }) {
     await update(T.templates, [{ id, fields: { [F.templates.name]: name, [F.templates.description]: description } }]);
@@ -606,7 +618,7 @@ export function createAirtableStore({ client, cacheMs = 15_000, schemaCacheMs = 
   return {
     client, schema, model, invalidate, loadTable, status, checkSchema, browseTable,
     createUser, updateUser, createProject, updateProject, createTasks, updateTasks, deleteRecords,
-    addComment, logActivity, notify, markNotificationRead, updateTemplate, updateSteps,
+    addComment, logActivity, notify, sendMessage, markNotificationRead, updateTemplate, updateSteps,
     addLink, addFile, freshFileUrl, removeResource, createSite, recordIdsLinkedTo
   };
 }

@@ -698,3 +698,12 @@ button.brand:focus-visible { outline: 2px solid #9fdcf5; outline-offset: 2px; bo
 .nav-link[data-nav="my-tasks"] .nav-icon { font-size: 25px; }
 .integration-status .settings-icon, .integration-status.connected .settings-icon { color: inherit; font-size: 23px; }
 .integration-status.settings-link { color: #babbd1; }
+
+/* Notifications: messages between teammates. */
+.notification-tabs { flex: 0 0 auto; }
+.notification-card .message-icon { background: var(--deep); color: #fff; font: 700 12px/1 "Manrope", sans-serif; }
+.notification-card.sent .message-icon { background: #eeeef6; color: var(--deep); font-size: 15px; }
+.notification-copy .message-meta { color: var(--ink); }
+.notification-copy .message-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.notification-actions { display: flex; flex: 0 0 auto; gap: 14px; align-items: center; }
+.sent-panel { margin-top: 18px; }

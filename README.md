@@ -24,7 +24,7 @@ A web app for No More Under (NMU) to plan and run swim programs. Staff create a 
 Other behaviour:
 - Moving a program's start date shifts the open tasks' dates with it.
 - A task can't be completed until its prerequisites are done; an admin can override this and give a reason.
-- People get in-app notifications when they're assigned work or a task becomes ready.
+- People get in-app notifications when they're assigned work or a task becomes ready, and can send each other messages (optionally about a program) from the Notifications page.
 
 The **Airtable** status in the sidebar shows whether data is live, saving, or failed to save.
 
