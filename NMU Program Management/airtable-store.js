@@ -342,6 +342,7 @@ export function createAirtableStore({ client, cacheMs = 15_000, schemaCacheMs = 
     const projectsById = new Map(projects.map((project) => [project.id, project]));
 
     const tasks = [];
+    const removedTasks = []; // taken out of their program by a manager; hidden everywhere until restored
     for (const record of workRecords) {
       const f = record.fields || {};
       const project = projectsById.get(linkedIds(f[F.work.session]).find((id) => projectsById.has(id)));
@@ -351,7 +352,7 @@ export function createAirtableStore({ client, cacheMs = 15_000, schemaCacheMs = 
       const ownerIds = linkedIds(f[F.work.owners]).filter((id) => usersById.has(id));
       const override = dateValue(f[F.work.dueOverride]);
       const stepDays = numberValue(step[F.steps.days]);
-      tasks.push({
+      (f[F.work.removed] ? removedTasks : tasks).push({
         id: record.id, project_id: project.id, template_task_id: stepId,
         title: textValue(f[F.work.title]) || textValue(step[F.steps.title]) || textValue(f.Unique) || "Untitled task",
         description: textValue(f[F.work.description]) || textValue(step[F.steps.description]),
@@ -378,6 +379,8 @@ export function createAirtableStore({ client, cacheMs = 15_000, schemaCacheMs = 
       delete task.step_dependency_ids;
     }
     tasks.sort((a, b) => a.due_date.localeCompare(b.due_date) || a.title.localeCompare(b.title));
+    removedTasks.forEach((task) => delete task.step_dependency_ids);
+    const removedTasksById = new Map(removedTasks.map((task) => [task.id, task]));
 
     const comments = commentRecords.map((record) => ({
       id: record.id, task_id: linkedIds(record.fields?.[F.comments.work])[0] || null,
@@ -419,7 +422,7 @@ export function createAirtableStore({ client, cacheMs = 15_000, schemaCacheMs = 
     const newestFirst = (a, b) => String(b.created_at).localeCompare(String(a.created_at));
     comments.sort(newestFirst); activities.sort(newestFirst); notifications.sort(newestFirst); resources.sort(newestFirst);
 
-    return { users, usersById, templates, templateTasks, projects, projectsById, tasks, tasksById, comments, activities, notifications, resources, regions, sites, sitesById, trashedProjects, trashedById };
+    return { users, usersById, templates, templateTasks, projects, projectsById, tasks, tasksById, comments, activities, notifications, resources, regions, sites, sitesById, trashedProjects, trashedById, removedTasks, removedTasksById };
   }
 
   // ------------------------------------------------------------ writing
@@ -471,6 +474,7 @@ export function createAirtableStore({ client, cacheMs = 15_000, schemaCacheMs = 
     set("stepId", F.work.step, (id) => (id ? [id] : []));
     set("ownerIds", F.work.owners, (ids) => [...new Set(ids)]);
     set("prerequisiteIds", F.work.prerequisites, (ids) => [...new Set(ids)]);
+    set("removed", F.work.removed, Boolean);
     if (input.priority !== undefined) {
       const priority = await optionalChoice(T.work, F.work.priority, input.priority);
       if (priority !== undefined) fields[F.work.priority] = priority;

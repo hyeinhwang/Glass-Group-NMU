@@ -98,7 +98,7 @@ test("against the real NMU base layout, setup adds only the app's own fields", a
     "Steps.Milestone", "Steps.Priority",
     "Template List.Description", "Template List.Program Type",
     "Users.App Access Disabled", "Users.Password Hash",
-    "Work.Description", "Work.Milestone", "Work.Planned Due Date", "Work.Prerequisites", "Work.Priority", "Work.Task Name"
+    "Work.Description", "Work.Milestone", "Work.Planned Due Date", "Work.Prerequisites", "Work.Priority", "Work.Removed", "Work.Task Name"
   ]);
   assert.deepEqual(result.readOnlyConflicts, []);
   assert.deepEqual(result.computedInBase, ["Session.Session Name", "Session.End Date"]);
