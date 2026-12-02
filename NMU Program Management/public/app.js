@@ -604,7 +604,9 @@ function renderProject(data) {
   const { project, tasks, members, activities, comments } = data;
   const allowedTasks = userRole() === "external_partner" ? tasks.filter(isMine) : tasks;
   const canReplan = isAdmin() || (userRole()==="program_manager" && (project.projectManagerId===state.userId || members.some((member)=>member.id===state.userId)));
-  const pageActions = canReplan ? `<button class="button primary" data-action="create-task">＋ Add task</button><button class="button ghost" data-action="replan">◷ Adjust dates</button><button class="button ghost danger" data-action="trash-program">Move to trash</button>` : "";
+  state.exportProject = { project, tasks: allowedTasks };
+  const exportButton = `<button class="button ghost" data-action="export-program" title="Download this program's details and tasks as a CSV file">⤓ Export</button>`;
+  const pageActions = canReplan ? `<button class="button primary" data-action="create-task">＋ Add task</button><button class="button ghost" data-action="replan">◷ Adjust dates</button>${exportButton}<button class="button ghost danger" data-action="trash-program">Move to trash</button>` : exportButton;
   let pane = "";
   if (state.projectTab === "overview") {
     const next = allowedTasks.filter((task)=>task.status!=="Completed").sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).slice(0,4);
@@ -1064,6 +1066,7 @@ document.addEventListener("click",async(event)=>{
     else if (action.dataset.action==="airtable-check") await checkAirtableSchema(action);
     else if (action.dataset.action==="airtable-refresh-data") await loadAirtableTables();
     else if (action.dataset.action==="new-message") showMessageForm();
+    else if (action.dataset.action==="export-program") exportProgramCsv();
     else if (action.dataset.action==="mark-all-read") {
       for (const notification of state.data.notifications.filter((item)=>!item.isRead)) {
         try { await api(`/api/notifications/${encodeURIComponent(notification.id)}`,{method:"PATCH"}); } catch(error) { showToast(error.message,true); return; }
@@ -1449,8 +1452,9 @@ document.addEventListener("drop", (event) => {
 function exportMenu() {
   const count = filteredProjects().length;
   return `<details class="export-menu"><summary class="button small ghost">⤓ Export</summary><div class="export-list" role="menu">
-    <button type="button" role="menuitem" data-export="programs"><span class="resource-badge sheet">CSV</span><span><b>Programs (${count}) · CSV</b><small>Uses your current search and filters. Opens in Excel or Google Sheets.</small></span></button>
-    <button type="button" role="menuitem" data-export="tasks"><span class="resource-badge sheet">CSV</span><span><b>All tasks in these programs · CSV</b><small>Task, owners, due date, priority, status, program.</small></span></button>
+    <p class="export-scope">Exports the ${count} program${count===1?"":"s"} shown (current search and filters). To export one program, open it and use Export there.</p>
+    <button type="button" role="menuitem" data-export="programs"><span class="resource-badge sheet">CSV</span><span><b>Program summary · CSV</b><small>One row per program: dates, status, manager, progress.</small></span></button>
+    <button type="button" role="menuitem" data-export="tasks"><span class="resource-badge sheet">CSV</span><span><b>Task list · CSV</b><small>One row per task: program, owners, due date, priority, status.</small></span></button>
   </div></details>`;
 }
 function csvCell(value) {
@@ -1468,6 +1472,27 @@ function downloadCsv(filename, rows) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+// One program: its details on top, then every task, ready to open in Excel or Google Sheets.
+function exportProgramCsv() {
+  const { project, tasks } = state.exportProject || {};
+  if (!project) return;
+  const place = [project.city, project.state].filter(Boolean).join(", ") || project.location;
+  const details = [
+    ["Program", project.name], ["Program type", project.programType], ["Delivery type", project.deliveryType],
+    ["Host organization", project.hostOrganization], ["Location", place], ["Start date", project.startDate], ["End date", project.endDate],
+    ["Status", project.status], ["Project manager", project.projectManagerName], ["Progress", `${project.progress}% (${project.completedCount}/${project.taskCount} tasks)`],
+    ["Program hours", project.details?.programHours], ["Lead instructor(s)", project.details?.leadInstructors], ["Primary contact", project.details?.primaryContact],
+    ["Contact email", project.details?.contactEmail], ["Expected participants", project.details?.participants]
+  ].filter(([, value]) => value !== undefined && value !== null && value !== "");
+  const sorted = tasks.slice().sort((a, b) => (a.dueDate || "").localeCompare(b.dueDate || ""));
+  const slug = String(project.name || "program").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "program";
+  downloadCsv(`nmu-${slug}-${new Date().toISOString().slice(0, 10)}.csv`, [
+    ...details, [],
+    ["Task", "Planning phase", "Owners", "Due date", "Priority", "Status", "Completed date"],
+    ...sorted.map((t) => [t.title, t.milestone, t.assigneeName || "", t.dueDate, t.priority, t.isBlocked ? "Blocked" : t.status, (t.completedAt || "").slice(0, 10)])
+  ]);
+  showToast(`Exported ${project.name} with ${sorted.length} task${sorted.length === 1 ? "" : "s"}.`);
 }
 function exportCsv(kind) {
   const projects = filteredProjects();
