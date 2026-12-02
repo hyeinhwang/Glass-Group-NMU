@@ -435,13 +435,24 @@ async function handleApi(request, response, url) {
     const tasks = projects.flatMap((project) => model.tasks
       .filter((task) => task.project_id === project.id && (user.role !== "external_partner" || isTaskOwner(task, user.id)))
       .map((task) => ({ ...taskResponse(model, task, user), projectName: project.name, projectStatus: project.status })));
-    const notifications = model.notifications.filter((item) => item.user_id === user.id).slice(0, 20)
-      .map((item) => ({ id: item.id, message: item.message, isRead: item.is_read, createdAt: item.created_at, projectId: item.project_id }));
+    const nameOf = (id) => model.usersById.get(id)?.name || "A teammate";
+    const projectName = (id) => (id && model.projectsById.get(id)?.name) || null;
+    const notifications = model.notifications.filter((item) => item.user_id === user.id).slice(0, 30)
+      .map((item) => ({ id: item.id, message: item.message, isRead: item.is_read, createdAt: item.created_at, projectId: item.project_id,
+        projectName: projectName(item.project_id), fromId: item.from_id, fromName: item.from_id ? nameOf(item.from_id) : null }));
+    // Messages this user sent: one record per recipient, so group them back into one send.
+    const sent = new Map();
+    for (const item of model.notifications.filter((entry) => entry.from_id === user.id)) {
+      const key = `${String(item.created_at).slice(0, 16)}|${item.project_id || ""}|${item.message}`;
+      if (!sent.has(key)) sent.set(key, { message: item.message, createdAt: item.created_at, projectId: item.project_id, projectName: projectName(item.project_id), to: [] });
+      sent.get(key).to.push({ id: item.user_id, name: nameOf(item.user_id), isRead: item.is_read });
+    }
+    const sentMessages = [...sent.values()].slice(0, 20);
     return send(response, 200, {
       currentUser: { ...publicUser(user), roleLabel: roleLabel[user.role] },
       users: model.users.filter((item) => item.is_active).sort((a, b) => a.name.localeCompare(b.name))
         .map((item) => ({ id: item.id, name: item.name, role: item.role })),
-      projects: projects.map((project) => projectResponse(model, project)), tasks, notifications,
+      projects: projects.map((project) => projectResponse(model, project)), tasks, notifications, sentMessages,
       templates: model.templates.map((template) => templateResponse(model, template)),
       integration: integrationStatus(),
       trash: model.trashedProjects.filter((project) => canTrashProject(user, project)).map((project) => ({
@@ -830,6 +841,18 @@ async function handleApi(request, response, url) {
     await notifyUsers([...projectMemberIds(model, project)].filter((id) => id !== user.id)
       .map((userId) => ({ userId, projectId, message: `Program timeline updated: ${project.name}` })));
     return send(response, 200, { ok: true });
+  }
+  if (request.method === "POST" && path === "/api/messages") {
+    const input = await readBody(request);
+    const message = String(input.message || "").trim();
+    const toIds = [...new Set((Array.isArray(input.toIds) ? input.toIds : []).map(String))].filter((id) => id !== user.id);
+    const projectId = input.projectId ? String(input.projectId) : null;
+    if (!message || message.length > 2000) return send(response, 400, { error: "Write a message (up to 2,000 characters)." });
+    if (!toIds.length || toIds.length > 50) return send(response, 400, { error: "Choose who should get this message." });
+    if (toIds.some((id) => !model.usersById.get(id)?.is_active)) return send(response, 400, { error: "Messages can only go to active teammates." });
+    if (projectId && !canAccessProject(model, user, projectId)) return send(response, 404, { error: "Program not found." });
+    await store.sendMessage({ fromId: user.id, toIds, projectId, message });
+    return send(response, 201, { ok: true, sent: toIds.length });
   }
   if (request.method === "PATCH" && path.startsWith("/api/notifications/")) {
     const notification = model.notifications.find((item) => item.id === pathId(path, "/api/notifications/") && item.user_id === user.id);

@@ -36,7 +36,7 @@ Open http://localhost:3000. Never commit `.env` or paste a token anywhere else.
 | Places | `Region`, `Site`, `Instructors` | A program's location (`Program Location`, "City, ST"), host (`Program Name`) and region come from its `Site`. Creating a program picks a Site, or adds a new one. |
 | Programs | `Session` | `Session Name` and `End Date` are the base's formulas; the app writes `Start Date` and `Duration (Days)` and lets the base compute them. The app adds `Program Type`, `Description`, `Project Manager`, `Team` and `Details` (JSON for extra intake fields). |
 | Tasks | `Work` | See below. |
-| Comments, activity, notifications | `Comments` (`Content`, `User`), `Activity Log`, `Notifications` (`Is Read`) | Created by the app. |
+| Comments, activity, notifications | `Comments` (`Content`, `User`), `Activity Log`, `Notifications` (`Is Read`, `From`) | Created by the app. `From` (link to Users) is set on messages a teammate sent; `Type` is set to Message if that option exists. |
 | Files and links | `Resources` | `Kind` = Link or File. Links keep the `URL`; files go into the `File` attachment field (up to 5 MB each, Airtable's limit for direct uploads). `Session` links it to a program, `Work` to a single task. |
 
 `Templates ->`, `Programs ->` and `WIP ->` are divider tables and are not required.

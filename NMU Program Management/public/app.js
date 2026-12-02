@@ -451,9 +451,39 @@ function templateTaskCount(templateId) {
   return state.data.templates.find((template)=>template.id===templateId)?.tasks?.length || 0;
 }
 function renderNotifications() {
-  const notifications = state.data.notifications;
-  return `${pageHeading("UPDATES", "Notifications", "Task assignments, newly unblocked work, and schedule updates for your account.", notifications.some((item)=>!item.isRead)?`<button class="button ghost" data-action="mark-all-read">Mark all read</button>`:"")}
-    <section class="panel"><div class="panel-head"><div><h2 class="panel-title">Your notifications</h2><p class="panel-subtitle">${notifications.filter((item)=>!item.isRead).length} unread · only visible to your account</p></div></div>${notifications.length ? notifications.map((item)=>`<article class="notification-card ${item.isRead?"":"unread"}"><span class="notification-icon">♧</span><div class="notification-copy"><p>${escapeHtml(item.message)}</p><time>${dateLabel(item.createdAt,{month:"short",day:"numeric"})} · ${new Date(item.createdAt).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</time></div>${!item.isRead?`<button class="text-action" data-read-notification="${escapeHtml(item.id)}">Mark read</button>`:""}</article>`).join(""):`<div class="empty-state"><span class="empty-mark">♧</span><strong>You’re all caught up</strong>New task assignments and program updates will show here.</div>`}</section>`;
+  const all = state.data.notifications;
+  const filter = state.notificationFilter || "all";
+  const shown = all.filter((item)=>filter==="all" || (filter==="messages") === Boolean(item.fromId));
+  const sent = state.data.sentMessages || [];
+  const when = (iso) => `${dateLabel(iso,{month:"short",day:"numeric"})} · ${new Date(iso).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}`;
+  const card = (item) => item.fromId
+    ? `<article class="notification-card message ${item.isRead?"":"unread"}"><span class="notification-icon message-icon" aria-hidden="true">${escapeHtml(initials(item.fromName))}</span><div class="notification-copy"><p class="message-meta"><b>${escapeHtml(item.fromName)}</b>${item.projectName?` · ${escapeHtml(item.projectName)}`:""}</p><p class="message-text">${escapeHtml(item.message)}</p><time>${when(item.createdAt)}</time></div><div class="notification-actions"><button class="text-action" data-reply-message="${escapeHtml(item.fromId)}" data-project-id="${escapeHtml(item.projectId||"")}">Reply</button>${!item.isRead?`<button class="text-action" data-read-notification="${escapeHtml(item.id)}">Mark read</button>`:""}</div></article>`
+    : `<article class="notification-card ${item.isRead?"":"unread"}"><span class="notification-icon">♧</span><div class="notification-copy"><p>${escapeHtml(item.message)}</p><time>${when(item.createdAt)}</time></div>${!item.isRead?`<div class="notification-actions"><button class="text-action" data-read-notification="${escapeHtml(item.id)}">Mark read</button></div>`:""}</article>`;
+  const tabs = [["all","All"],["messages","Messages"],["updates","Updates"]].map(([key,label])=>`<button class="segment ${filter===key?"active":""}" data-notification-filter="${key}">${label}</button>`).join("");
+  const empty = filter==="messages" ? `<strong>No messages yet</strong>Messages your teammates send you will show here.` : `<strong>You’re all caught up</strong>New task assignments and program updates will show here.`;
+  return `${pageHeading("UPDATES", "Notifications", "Messages from your team, task assignments, and program updates for your account.", `${all.some((item)=>!item.isRead)?`<button class="button ghost" data-action="mark-all-read">Mark all read</button>`:""}<button class="button primary" data-action="new-message">New message</button>`)}
+    <section class="panel"><div class="panel-head"><div><h2 class="panel-title">Inbox</h2><p class="panel-subtitle">${all.filter((item)=>!item.isRead).length} unread · only visible to your account</p></div><div class="segmented notification-tabs">${tabs}</div></div>${shown.length ? shown.map(card).join("") : `<div class="empty-state"><span class="empty-mark">♧</span>${empty}</div>`}</section>
+    ${sent.length?`<section class="panel sent-panel"><div class="panel-head"><div><h2 class="panel-title">Sent messages</h2><p class="panel-subtitle">The last ${sent.length} you sent</p></div></div>${sent.map((item)=>`<article class="notification-card message sent"><span class="notification-icon message-icon" aria-hidden="true">→</span><div class="notification-copy"><p class="message-meta">To <b>${item.to.map((person)=>escapeHtml(person.name)).join(", ")}</b>${item.projectName?` · ${escapeHtml(item.projectName)}`:""}</p><p class="message-text">${escapeHtml(item.message)}</p><time>${when(item.createdAt)} · ${item.to.every((person)=>person.isRead)?"Read":`${item.to.filter((person)=>person.isRead).length} of ${item.to.length} read`}</time></div></article>`).join("")}</section>`:""}`;
+}
+function showMessageForm({ toIds = [], projectId = "" } = {}) {
+  const people = state.data.users.filter((person)=>person.id!==state.data.currentUser.id);
+  const projects = state.data.projects || [];
+  modalRoot.innerHTML = `<div class="modal-backdrop" data-close-modal><section class="modal" role="dialog" aria-modal="true" aria-labelledby="message-modal-title"><header class="modal-head"><div><h2 id="message-modal-title">${toIds.length?"Reply":"New message"}</h2><p>They'll see it in their Notifications.</p></div><button class="modal-close" data-action="close-modal" aria-label="Close dialog">×</button></header><form id="message-form"><div class="modal-body"><div class="form-grid">
+    <fieldset class="form-field full team-picker"><legend>To <span class="team-count" id="message-count">0 selected</span></legend>
+      <input type="search" class="team-search" id="message-search" placeholder="Search people…" aria-label="Search people">
+      <div class="team-options">${people.map((person)=>`<label class="team-chip" data-name="${escapeHtml(person.name.toLowerCase())}"><input type="checkbox" name="toIds" value="${escapeHtml(person.id)}" ${toIds.includes(person.id)?"checked":""}><span>${escapeHtml(person.name)}</span><small>${escapeHtml(roleLabels[person.role]||person.role)}</small></label>`).join("")}</div>
+    </fieldset>
+    ${formField("About a program (optional)","projectId","select",{full:true,choices:[["","No program"],...projects.map((project)=>[project.id,project.name])],value:projectId})}
+    ${formField("Message","message","textarea",{required:true,full:true,placeholder:"Write your message…"})}
+  </div></div><footer class="modal-actions"><button type="button" class="button ghost" data-action="close-modal">Cancel</button><button type="submit" class="button primary" id="message-submit">Send</button></footer></form></section></div>`;
+  const form = document.getElementById("message-form");
+  const count = () => { const n = form.querySelectorAll('input[name="toIds"]:checked').length; document.getElementById("message-count").textContent = `${n} selected`; };
+  form.addEventListener("change", count); count();
+  document.getElementById("message-search").addEventListener("input",(event)=>{
+    const query = event.target.value.trim().toLowerCase();
+    form.querySelectorAll(".team-chip").forEach((chip)=>{ chip.hidden = Boolean(query) && !chip.dataset.name.includes(query); });
+  });
+  (toIds.length ? form.elements.message : document.getElementById("message-search")).focus();
 }
 function airtableCellValue(value, recordLabels) {
   if (value === null || value === undefined || value === "") return "—";
@@ -991,6 +1021,10 @@ document.addEventListener("click",async(event)=>{
   if (tab && state.projectData) { state.projectTab=tab.dataset.projectTab; renderProjectPage(); return; }
   const filter = event.target.closest("[data-my-filter]");
   if (filter) { state.myTaskFilter=filter.dataset.myFilter; render(); return; }
+  const notificationFilter = event.target.closest("[data-notification-filter]");
+  if (notificationFilter) { state.notificationFilter = notificationFilter.dataset.notificationFilter; render(); return; }
+  const reply = event.target.closest("[data-reply-message]");
+  if (reply) { showMessageForm({ toIds: [reply.dataset.replyMessage], projectId: reply.dataset.projectId }); return; }
   const notificationRead = event.target.closest("[data-read-notification]");
   if (notificationRead) {
     try { await api(`/api/notifications/${encodeURIComponent(notificationRead.dataset.readNotification)}`,{method:"PATCH"}); await refresh(); }
@@ -1029,6 +1063,7 @@ document.addEventListener("click",async(event)=>{
     else if (action.dataset.action==="close-modal") modalRoot.innerHTML="";
     else if (action.dataset.action==="airtable-check") await checkAirtableSchema(action);
     else if (action.dataset.action==="airtable-refresh-data") await loadAirtableTables();
+    else if (action.dataset.action==="new-message") showMessageForm();
     else if (action.dataset.action==="mark-all-read") {
       for (const notification of state.data.notifications.filter((item)=>!item.isRead)) {
         try { await api(`/api/notifications/${encodeURIComponent(notification.id)}`,{method:"PATCH"}); } catch(error) { showToast(error.message,true); return; }
@@ -1076,6 +1111,20 @@ document.addEventListener("submit",async(event)=>{
       await api("/api/auth/login",{method:"POST",body:JSON.stringify({email:data.get("email"),password:data.get("password")})});
       await refresh();
     } catch(error) { renderLogin(error.message); }
+  }
+  if(event.target.id==="message-form") {
+    event.preventDefault();
+    const data=new FormData(event.target);
+    const toIds=data.getAll("toIds");
+    if (!toIds.length) { showToast("Choose at least one person.",true); return; }
+    const submit=event.target.querySelector('[type="submit"]');
+    submit.disabled=true;
+    try {
+      await api("/api/messages",{method:"POST",body:JSON.stringify({ toIds, projectId:data.get("projectId")||null, message:data.get("message") })});
+      modalRoot.innerHTML="";
+      await refresh();
+      showToast(toIds.length===1?"Message sent.":`Message sent to ${toIds.length} people.`);
+    } catch(error) { showToast(error.message,true); submit.disabled=false; }
   }
   if(event.target.id==="create-user-form") {
     event.preventDefault();

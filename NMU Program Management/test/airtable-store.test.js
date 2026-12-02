@@ -93,7 +93,7 @@ test("against the real NMU base layout, setup adds only the app's own fields", a
   const result = compareSchema(live);
   assert.deepEqual(result.missingTables, ["Resources"]);
   assert.deepEqual(result.missingFields.sort(), [
-    "Notifications.Session",
+    "Notifications.From", "Notifications.Session",
     "Session.Description", "Session.Details", "Session.Program Type", "Session.Project Manager", "Session.Team",
     "Steps.Milestone", "Steps.Priority",
     "Template List.Description", "Template List.Program Type",

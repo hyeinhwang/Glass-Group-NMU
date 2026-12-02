@@ -563,6 +563,29 @@ test("NMU project, dependency, access, and timeline workflows", async (t) => {
         body: { name: "Admin Two", email: "admin-two@nmu.test", role: "admin", password: "another-test-password-789" }
       });
       assert.equal(forbidden.status, 403);
+
+      // Messages: the admin writes to the member, the member sees who sent it and replies.
+      const adminId = (await authRequest("/api/bootstrap", { cookie: adminCookie })).body.currentUser.id;
+      const emptyMessage = await authRequest("/api/messages", { method: "POST", cookie: adminCookie, body: { toIds: [created.body.user.id], message: "  " } });
+      assert.equal(emptyMessage.status, 400);
+      const noRecipient = await authRequest("/api/messages", { method: "POST", cookie: adminCookie, body: { toIds: [adminId], message: "Just me" } });
+      assert.equal(noRecipient.status, 400, "you cannot message only yourself");
+      const unknownRecipient = await authRequest("/api/messages", { method: "POST", cookie: adminCookie, body: { toIds: ["recNobody"], message: "Hello?" } });
+      assert.equal(unknownRecipient.status, 400);
+      const sentMessage = await authRequest("/api/messages", { method: "POST", cookie: adminCookie, body: { toIds: [created.body.user.id], message: "Welcome to the team!" } });
+      assert.equal(sentMessage.status, 201);
+      const memberInbox = (await authRequest("/api/bootstrap", { cookie: updatedMemberCookie })).body;
+      const received = memberInbox.notifications.find((item) => item.message === "Welcome to the team!");
+      assert.ok(received, "the member sees the message in Notifications");
+      assert.equal(received.fromId, adminId);
+      assert.equal(received.isRead, false);
+      const reply = await authRequest("/api/messages", { method: "POST", cookie: updatedMemberCookie, body: { toIds: [adminId], message: "Thanks!" } });
+      assert.equal(reply.status, 201);
+      const adminView = (await authRequest("/api/bootstrap", { cookie: adminCookie })).body;
+      assert.ok(adminView.notifications.some((item) => item.message === "Thanks!" && item.fromId === created.body.user.id));
+      assert.ok(adminView.sentMessages.some((item) => item.message === "Welcome to the team!" && item.to[0].id === created.body.user.id));
+      assert.ok(!memberInbox.notifications.some((item) => item.message === "Thanks!"), "senders don't get their own message in their inbox");
+
       const disableSelf = await authRequest(`/api/users/${encodeURIComponent(created.body.user.id)}/active`, {
         method: "PATCH", cookie: updatedMemberCookie, body: { active: false }
       });

@@ -74,7 +74,7 @@ export const F = Object.freeze({
   },
   comments: { text: "Content", work: "Work", author: "User" },
   activity: { action: "Action", details: "Details", session: "Session", work: "Work", user: "User" },
-  notifications: { message: "Message", user: "User", session: "Session", read: "Is Read" },
+  notifications: { message: "Message", user: "User", session: "Session", read: "Is Read", from: "From", type: "Type" },
   // Links and uploaded files for a program (Session) or a single task (Work).
   resources: {
     title: "Title", kind: "Kind", url: "URL", file: "File", fileName: "File Name", size: "File Size",
@@ -141,7 +141,8 @@ export const SCHEMA = [
   ] },
   { name: T.notifications, fields: [
     longText(F.notifications.message), link(F.notifications.user, T.users),
-    link(F.notifications.session, T.sessions), checkbox(F.notifications.read)
+    link(F.notifications.session, T.sessions), checkbox(F.notifications.read),
+    link(F.notifications.from, T.users) // set only on messages a teammate sent
   ] },
   { name: T.resources, fields: [
     text(F.resources.title), select(F.resources.kind, RESOURCE_KINDS), { name: F.resources.url, type: "url" },
