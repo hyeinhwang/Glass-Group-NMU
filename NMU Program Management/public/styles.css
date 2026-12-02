@@ -708,3 +708,8 @@ button.brand:focus-visible { outline: 2px solid #9fdcf5; outline-offset: 2px; bo
 .notification-actions { display: flex; flex: 0 0 auto; gap: 14px; align-items: center; }
 .sent-panel { margin-top: 18px; }
 .export-scope { margin: 4px 10px 8px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+/* Settings use the full page width, like Airtable data, so the team table is never cut off. */
+.settings-page .integration-panel { max-width: none; }
+@media (min-width: 781px) { .settings-page .project-table { min-width: 720px; } }
+.settings-page .text-action { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--deep, #2e2f7f); font: 600 13px/1.2 inherit; cursor: pointer; }
+.settings-page .text-action:hover { background: var(--paper, #f6f7fb); }
