@@ -707,3 +707,4 @@ button.brand:focus-visible { outline: 2px solid #9fdcf5; outline-offset: 2px; bo
 .notification-copy .message-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .notification-actions { display: flex; flex: 0 0 auto; gap: 14px; align-items: center; }
 .sent-panel { margin-top: 18px; }
+.export-scope { margin: 4px 10px 8px; color: var(--muted); font-size: 13px; line-height: 1.45; }
