@@ -586,10 +586,10 @@ function renderSettings() {
   const heading = isAdmin()
     ? pageHeading("ADMIN SETTINGS", "Admin settings", "Add teammates, choose their role, and turn off access when someone leaves.")
     : pageHeading("ACCOUNT SETTINGS", "Account settings", "Manage your sign-in details.");
-  return `${heading}
+  return `${heading}<div class="settings-page">
     ${accountManager}
     ${passwordSettings}
-    ${!state.authRequired?`<section class="integration-panel" style="margin-top:14px"><div class="eyebrow">DEMO IDENTITY</div><h2>Switch demonstration account</h2><p>Use the account menu in the top bar to preview management, program manager, employee, and partner experiences. This is demo identity switching, not production authentication.</p><div class="integration-callout warning">Demo identity switching is for local development only and must not be used for real operational data.</div></section>`:""}`;
+    ${!state.authRequired?`<section class="integration-panel" style="margin-top:14px"><div class="eyebrow">DEMO IDENTITY</div><h2>Switch demonstration account</h2><p>Use the account menu in the top bar to preview management, program manager, employee, and partner experiences. This is demo identity switching, not production authentication.</p><div class="integration-callout warning">Demo identity switching is for local development only and must not be used for real operational data.</div></section>`:""}</div>`;
 }
 function projectTabs() {
   const resourceCount = state.projectData?.resources?.length || 0;
@@ -1533,6 +1533,9 @@ function exportCsv(kind) {
   // Go by what the user sees: if the menu is showing (pinned, hovered or focused), the
   // logo closes it; if it is still the narrow rail, the logo opens and pins it.
   const looksOpen = () => sidebar.getBoundingClientRect().width > 120;
+  // Focusing an item while the menu is wide can scroll the rail sideways; once it
+  // narrows again the icons would sit off-screen, so keep it pinned to the left.
+  sidebar.addEventListener("scroll", () => { if (sidebar.scrollLeft) sidebar.scrollLeft = 0; });
   toggle.addEventListener("click", () => {
     if (!desktop.matches) { setNavigation("overview"); return; } // phone menu: logo goes home
     setOpen(!looksOpen());
