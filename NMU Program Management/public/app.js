@@ -621,7 +621,7 @@ function renderProject(data) {
       ${project.details.notes?`<div class="detail-item" style="grid-column:1/-1"><span>Additional notes</span><strong>${escapeHtml(project.details.notes)}</strong></div>`:""}
     </div></section><section class="panel"><div class="panel-head"><div><h2 class="panel-title">Upcoming work</h2><p class="panel-subtitle">Open items by due date</p></div><button class="button small ghost" data-project-tab="tasks">All tasks</button></div>${next.length?next.map((task)=>`<div class="task-row"><div><button class="task-link" data-task="${escapeHtml(task.id)}">${escapeHtml(task.title)}</button><div class="task-row-meta">${dateLabel(task.dueDate,{month:"short",day:"numeric"})} · ${escapeHtml(task.assigneeName||"Unassigned")}</div></div>${statusBadge(task.isBlocked?"Blocked":task.status,isOverdue(task))}</div>`).join(""):`<div class="empty-state"><strong>All caught up</strong>No outstanding tasks.</div>`}</section></div>`;
   } else if (state.projectTab === "tasks") {
-    pane = `<section class="panel"><div class="panel-head"><div><h2 class="panel-title">Program tasks</h2><p class="panel-subtitle">${allowedTasks.length} tasks · completion updates the project progress automatically</p></div><div class="panel-actions"><input class="search-input" data-filter="task-search" placeholder="Search tasks…" value="${escapeHtml(state.taskSearch)}" aria-label="Search program tasks"><select class="filter-select" data-filter="task-status" aria-label="Filter tasks by status"><option value="all">All statuses</option>${["Not Started","In Progress","Blocked","Completed"].map((status)=>`<option ${state.taskStatusFilter===status?"selected":""}>${status}</option>`).join("")}</select></div></div>${taskTable(allowedTasks.filter((task)=>{const q=state.taskSearch.toLowerCase();return (!q||`${task.title} ${task.assigneeName} ${task.milestone}`.toLowerCase().includes(q))&&(state.taskStatusFilter==="all"|| (task.isBlocked?"Blocked":task.status)===state.taskStatusFilter)}),project.id)}</section>`;
+    pane = `<section class="panel"><div class="panel-head"><div><h2 class="panel-title">Program tasks</h2><p class="panel-subtitle">${allowedTasks.length} tasks · completion updates the project progress automatically</p></div><div class="panel-actions"><input class="search-input" data-filter="task-search" placeholder="Search tasks…" value="${escapeHtml(state.taskSearch)}" aria-label="Search program tasks"><select class="filter-select" data-filter="task-status" aria-label="Filter tasks by status"><option value="all">All statuses</option>${["Not Started","In Progress","Blocked","Completed"].map((status)=>`<option ${state.taskStatusFilter===status?"selected":""}>${status}</option>`).join("")}</select></div></div>${taskTable(allowedTasks.filter((task)=>{const q=state.taskSearch.toLowerCase();return (!q||`${task.title} ${task.assigneeName} ${task.milestone}`.toLowerCase().includes(q))&&(state.taskStatusFilter==="all"|| (task.isBlocked?"Blocked":task.status)===state.taskStatusFilter)}),project.id)}</section>${removedTasksPanel(data)}`;
   } else if (state.projectTab === "timeline") {
     const grouped = new Map();
     for (const task of allowedTasks.slice().sort((a,b)=>a.dueDate.localeCompare(b.dueDate))) grouped.set(task.milestone,[...(grouped.get(task.milestone)||[]),task]);
@@ -636,6 +636,29 @@ function renderProject(data) {
   }
   return `<div class="project-hero"><div><div class="eyebrow">${escapeHtml(project.programType)} · ${escapeHtml(project.location)}</div><h1>${escapeHtml(project.name)}</h1><div class="project-meta"><span>◷ ${dateLabel(project.startDate,{month:"short",day:"numeric"})} – ${dateLabel(project.endDate,{month:"short",day:"numeric",year:"numeric"})}</span><span>♙ ${escapeHtml(project.projectManagerName||"No manager")}</span><span>${project.progress}% complete</span><span>${escapeHtml(project.hostOrganization||"Host not set")}</span></div></div><div class="heading-actions">${statusBadge(project.status)}${pageActions}</div></div>
     ${projectTabs()}<div class="project-content">${pane}</div>`;
+}
+// Tasks a manager took out of this program: hidden from progress, My tasks and the calendar.
+function removedTasksPanel(data) {
+  const removed = data.removedTasks || [];
+  if (!removed.length) return "";
+  return `<details class="panel removed-tasks"><summary><span class="panel-title">Removed tasks (${removed.length})</span><span class="panel-subtitle">Not part of this program right now. They're kept in Airtable; restore one to bring it back.</span></summary>
+    ${removed.map((task)=>`<div class="task-row"><div><strong>${escapeHtml(task.title)}</strong><small>${escapeHtml(task.milestone||"")}${task.dueDate?` · was due ${dateLabel(task.dueDate)}`:""}</small></div><button class="button small ghost" data-restore-task="${escapeHtml(task.id)}" data-project-id="${escapeHtml(data.project.id)}">Restore</button></div>`).join("")}
+  </details>`;
+}
+// Remove or restore a task, then reopen the program on its Tasks tab.
+async function setTaskRemoved(button, removing) {
+  const { projectId } = button.dataset;
+  const taskId = removing ? button.dataset.removeTask : button.dataset.restoreTask;
+  button.disabled = true;
+  try {
+    await api(`/api/tasks/${encodeURIComponent(taskId)}/${removing ? "remove" : "restore"}`, { method: "POST", body: "{}" });
+    modalRoot.innerHTML = "";
+    await refresh();
+    await openProject(projectId);
+    state.projectTab = "tasks";
+    renderProjectPage();
+    showToast(removing ? "Task removed. You can restore it under Removed tasks on the Tasks tab." : "Task restored to the program.");
+  } catch (error) { showToast(error.message, true); button.disabled = false; }
 }
 async function openProject(projectId) {
   state.projectId = projectId;
@@ -728,7 +751,7 @@ async function openTask(taskId) {
       <div id="task-resources" data-project-id="${escapeHtml(projectData.project.id)}" data-task-id="${escapeHtml(taskId)}">${taskResourcesMarkup(projectData, fullTask)}</div>
       <div class="section-label">Messages (${comments.length})</div>${comments.length?`<div class="comment-list">${comments.map((item)=>`<article class="comment"><strong>${escapeHtml(item.userName)} · ${dateLabel(item.createdAt,{month:"short",day:"numeric"})}</strong><p>${escapeHtml(item.content)}</p></article>`).join("")}</div>`:`<div class="form-hint" style="margin:0 0 9px">No notes yet. Add context for the next person who picks up this work.</div>`}
       <div class="form-field"><label for="task-comment">Send a message</label><textarea id="task-comment" name="comment" maxlength="2000" placeholder="Send an update or handoff message…"></textarea></div>
-    </div><footer class="modal-actions"><button type="button" class="button ghost" data-action="close-modal">Cancel</button><button type="submit" class="button primary">Save updates</button></footer></form></section></div>`;
+    </div><footer class="modal-actions">${fullTask.canRemove?`<button type="button" class="button ghost danger task-remove" data-remove-task="${escapeHtml(taskId)}" data-project-id="${escapeHtml(projectData.project.id)}" title="Hide this task from the program. It stays in Airtable and can be restored.">Remove from program</button>`:""}<button type="button" class="button ghost" data-action="close-modal">Cancel</button><button type="submit" class="button primary">Save updates</button></footer></form></section></div>`;
   }
 function formField(label, name, type="text", options={}) {
   const required = options.required ? "required" : "";
@@ -1023,6 +1046,10 @@ document.addEventListener("click",async(event)=>{
   if (tab && state.projectData) { state.projectTab=tab.dataset.projectTab; renderProjectPage(); return; }
   const filter = event.target.closest("[data-my-filter]");
   if (filter) { state.myTaskFilter=filter.dataset.myFilter; render(); return; }
+  const removeTask = event.target.closest("[data-remove-task]");
+  if (removeTask) { setTaskRemoved(removeTask, true); return; }
+  const restoreTask = event.target.closest("[data-restore-task]");
+  if (restoreTask) { setTaskRemoved(restoreTask, false); return; }
   const notificationFilter = event.target.closest("[data-notification-filter]");
   if (notificationFilter) { state.notificationFilter = notificationFilter.dataset.notificationFilter; render(); return; }
   const reply = event.target.closest("[data-reply-message]");

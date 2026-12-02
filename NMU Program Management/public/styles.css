@@ -713,3 +713,12 @@ button.brand:focus-visible { outline: 2px solid #9fdcf5; outline-offset: 2px; bo
 @media (min-width: 781px) { .settings-page .project-table { min-width: 720px; } }
 .settings-page .text-action { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--deep, #2e2f7f); font: 600 13px/1.2 inherit; cursor: pointer; }
 .settings-page .text-action:hover { background: var(--paper, #f6f7fb); }
+/* Removing tasks: the button sits apart on the left of the task dialog; removed tasks fold away on the Tasks tab. */
+.modal-actions .task-remove { margin-right: auto; }
+.removed-tasks { margin-top: 14px; padding: 0; }
+.removed-tasks summary { display: grid; gap: 3px; padding: 16px 20px; cursor: pointer; list-style: none; }
+.removed-tasks summary::-webkit-details-marker { display: none; }
+.removed-tasks summary .panel-title::before { content: "▸ "; color: var(--muted); }
+.removed-tasks[open] summary .panel-title::before { content: "▾ "; }
+.removed-tasks .task-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--line); }
+.removed-tasks .task-row small { display: block; color: var(--muted); }

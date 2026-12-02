@@ -154,6 +154,10 @@ function canAccessProject(model, user, projectId) {
 }
 const canViewProject = (model, user, projectId) => model.projectsById.has(projectId)
   && (["program_manager", "employee"].includes(user.role) || canAccessProject(model, user, projectId));
+// Adding, removing and restoring tasks: admins, and program managers on the program.
+function canManageProjectTasks(model, user, projectId) {
+  return canManage(user) || (user.role === "program_manager" && canAccessProject(model, user, projectId));
+}
 function canEditTask(model, user, task) {
   return canManage(user) || (user.role === "program_manager" && canAccessProject(model, user, task.project_id))
     || (["employee", "external_partner"].includes(user.role) && isTaskOwner(task, user.id));
@@ -231,7 +235,7 @@ function taskResponse(model, task, viewer) {
     status: isBlocked ? "Blocked" : task.status,
     priority: task.priority, dueDate: task.due_date, dueDateOverride: task.due_date_override,
     milestone: task.milestone, completedAt: task.completed_at, isBlocked,
-    dependencies, canEdit: canEditTask(model, viewer, task)
+    dependencies, canEdit: canEditTask(model, viewer, task), canRemove: canManageProjectTasks(model, viewer, task.project_id)
   };
 }
 function projectResponse(model, project) {
@@ -518,7 +522,12 @@ async function handleApi(request, response, url) {
       .map((item) => resourceResponse(model, item, user));
     const visibleProject = projectResponse(model, project);
     if (partner) visibleProject.details = {};
+    const removedTasks = canManageProjectTasks(model, user, projectId)
+      ? model.removedTasks.filter((task) => task.project_id === projectId)
+        .map((task) => ({ id: task.id, title: task.title, milestone: task.milestone, dueDate: task.due_date, status: task.status }))
+      : [];
     return send(response, 200, {
+      removedTasks,
       project: visibleProject,
       members: partner ? members.filter((member) => member.id === user.id) : members,
       tasks,
@@ -607,7 +616,7 @@ async function handleApi(request, response, url) {
   if (request.method === "POST" && path.startsWith("/api/projects/") && path.endsWith("/tasks")) {
     const projectId = pathId(path, "/api/projects/", "/tasks");
     const project = model.projectsById.get(projectId);
-    if (!project || !(canManage(user) || (user.role === "program_manager" && canAccessProject(model, user, projectId)))) {
+    if (!project || !canManageProjectTasks(model, user, projectId)) {
       return send(response, 404, { error: "Program not found or you do not have permission to add tasks." });
     }
     const input = await readBody(request);
@@ -645,6 +654,19 @@ async function handleApi(request, response, url) {
   if (taskRoute) {
     const [, rawId, action = ""] = taskRoute;
     const task = model.tasksById.get(decodeURIComponent(rawId));
+    // Remove takes a task out of its program without deleting the Airtable record
+    // (Work.Removed is checked); restore puts it back. Prerequisite links are kept.
+    if (request.method === "POST" && (action === "remove" || action === "restore")) {
+      const removing = action === "remove";
+      const target = removing ? task : model.removedTasksById.get(decodeURIComponent(rawId));
+      if (!target || !canManageProjectTasks(model, user, target.project_id)) {
+        return send(response, 404, { error: `Task not found or you do not have permission to ${action} it.` });
+      }
+      await store.updateTasks([{ id: target.id, removed: removing }]);
+      await logActivity(target.project_id, target.id, user.id, removing ? "Task removed" : "Task restored",
+        removing ? `${target.title} was taken out of the program (kept in Airtable, can be restored).` : `${target.title} was put back into the program.`);
+      return send(response, 200, { ok: true });
+    }
     if (request.method === "PATCH" && action === "status") {
       if (!task || !canEditTask(model, user, task)) return send(response, 404, { error: "Task not found or you do not have permission to update it." });
       const input = await readBody(request);

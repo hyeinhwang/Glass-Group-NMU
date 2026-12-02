@@ -92,6 +92,51 @@ test("create with a team and a short lead time; trash, restore and delete for go
   }
 });
 
+test("managers remove a task from a program and restore it; the Airtable record stays", async () => {
+  const base = createMockAirtable({ tables: SCHEMA, rows: demoRows() });
+  const { call, stop } = await startApp(base);
+  try {
+    const created = await call("/api/projects", "u-jordan", {
+      name: "Trim the plan", programType: "Learn to Swim", siteId: "site-p-seattle", startDate: inDays(150),
+      projectManagerId: "u-jordan", templateId: "tpl-community", creationMode: "template", teamIds: ["u-mary"]
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const id = created.body.projectId;
+    let project = await call(`/api/projects/${id}`, "u-jordan");
+    // Remove a task that another task waits on.
+    const blocker = project.body.tasks.find((task) => project.body.tasks.some((other) => other.dependencies.some((dep) => dep.id === task.id)));
+    assert.ok(blocker, "the template has a prerequisite to remove");
+    const waiting = project.body.tasks.filter((task) => task.dependencies.some((dep) => dep.id === blocker.id)).map((task) => task.id);
+    assert.equal(blocker.canRemove, true);
+    assert.equal(project.body.removedTasks.length, 0);
+
+    const denied = await call(`/api/tasks/${blocker.id}/remove`, "u-mary", {});
+    assert.equal(denied.status, 404, JSON.stringify(denied.body));
+    assert.equal((await call(`/api/tasks/${blocker.id}/remove`, "u-jordan", {})).status, 200);
+    project = await call(`/api/projects/${id}`, "u-jordan");
+    assert.equal(project.body.tasks.length, 15);
+    assert.equal(project.body.project.taskCount, 15, "progress counts only tasks still in the program");
+    assert.deepEqual(project.body.removedTasks.map((task) => task.id), [blocker.id]);
+    for (const taskId of waiting) {
+      assert.ok(!project.body.tasks.find((task) => task.id === taskId).dependencies.some((dep) => dep.id === blocker.id), "a removed task no longer blocks others");
+    }
+    assert.equal(base.record(T.work, blocker.id).fields.Removed, true, "the Work record is kept, only marked");
+    const boot = await call("/api/bootstrap", "u-jordan");
+    assert.ok(!boot.body.tasks.some((task) => task.id === blocker.id), "removed tasks leave My tasks and the calendar");
+    assert.equal((await call(`/api/projects/${id}`, "u-mary")).body.removedTasks.length, 0, "only managers see the removed list");
+    assert.ok(project.body.activities.some((item) => item.action === "Task removed"));
+
+    assert.equal((await call(`/api/tasks/${blocker.id}/restore`, "u-mary", {})).status, 404);
+    assert.equal((await call(`/api/tasks/${blocker.id}/restore`, "u-jordan", {})).status, 200);
+    project = await call(`/api/projects/${id}`, "u-jordan");
+    assert.equal(project.body.tasks.length, 16);
+    assert.equal(project.body.removedTasks.length, 0);
+    assert.ok(waiting.every((taskId) => project.body.tasks.find((task) => task.id === taskId).dependencies.some((dep) => dep.id === blocker.id)), "prerequisites come back too");
+  } finally {
+    await stop();
+  }
+});
+
 test("a 141-step template on the real NMU base layout generates every task", async () => {
   const tables = NMU_BASE_2026_11_18.map((table) => {
     const app = SCHEMA.find((item) => item.name === table.name);

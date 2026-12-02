@@ -69,6 +69,8 @@ export const F = Object.freeze({
     owners: "Assigned To", status: "Task Status", priority: "Priority", milestone: "Milestone",
     plannedDue: "Planned Due Date", dueOverride: "Due Date Override", completedDate: "Completed Date",
     prerequisites: "Prerequisites",
+    // Checked when a manager takes the task out of the program; the record stays so it can be restored.
+    removed: "Removed",
     // Read-only formula/lookup fields in the NMU base. Never written.
     effectiveDue: "Effective Due Date", formulaDue: "Due Date"
   },
@@ -88,7 +90,7 @@ export const WORK_READ_ONLY = Object.freeze(["Due Date", "Status", "Assignee", "
 // Assigned To, Completed Date) plus the app-owned fields added by setup.
 export const WORK_WRITABLE = Object.freeze([
   F.work.status, F.work.dueOverride, F.work.owners, F.work.completedDate,
-  F.work.title, F.work.description, F.work.priority, F.work.milestone, F.work.plannedDue, F.work.prerequisites
+  F.work.title, F.work.description, F.work.priority, F.work.milestone, F.work.plannedDue, F.work.prerequisites, F.work.removed
 ]);
 export const WORK_CREATE_ONLY = Object.freeze([F.work.session, F.work.step]);
 
@@ -132,7 +134,7 @@ export const SCHEMA = [
     text(F.work.title), longText(F.work.description), link(F.work.session, T.sessions), link(F.work.step, T.steps),
     link(F.work.owners, T.users), select(F.work.status, STATUS_CHOICES), select(F.work.priority, PRIORITY_CHOICES),
     text(F.work.milestone), date(F.work.plannedDue), date(F.work.dueOverride), date(F.work.completedDate),
-    link(F.work.prerequisites, T.work)
+    link(F.work.prerequisites, T.work), checkbox(F.work.removed)
   ] },
   { name: T.comments, fields: [longText(F.comments.text), link(F.comments.work, T.work), link(F.comments.author, T.users)] },
   { name: T.activity, fields: [
