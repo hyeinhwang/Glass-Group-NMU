@@ -1,32 +1,147 @@
 # Glass Group · NMU Program Operations
 
-A web app for No More Under (NMU) to plan and run swim programs. Staff create a program from a template, and the app turns each template step into a task with an owner and a due date. The team then tracks those tasks through the program: status, deadlines, files and links, comments and activity.
+A web app for No More Under (NMU) to plan and run swim programs. Staff create a program from a template, and the app turns each template step into a task with an owner and a due date. The team then tracks those tasks through the program: status, deadlines, files and links, notes, messages and activity.
 
-**Airtable is the system of record.** The app has no database of its own. It reads the NMU Airtable base live and writes every change straight back to it, so people can work in Airtable and in the app at the same time.
+**Airtable is the system of record.** The app has no database of its own. It reads the Airtable base live and writes every change straight back to it, so people can work in Airtable and in the app at the same time.
 
-- **Live site:** https://glass-group-nmu-production.up.railway.app (deployed by Railway from `main`)
-- **App code and technical details:** [`NMU Program Management/`](./NMU%20Program%20Management/) — see its [README](./NMU%20Program%20Management/README.md)
+- **Test deployment:** https://glass-group-nmu-production.up.railway.app (deployed by Railway from `main`)
+- **Technical details of the code:** [`NMU Program Management/README.md`](./NMU%20Program%20Management/README.md)
+
+Contents: [What the app does](#what-the-app-does) · [How the system is built](#how-the-system-is-built) · [How we built it with AI](#how-we-built-it-with-ai) · [Deploying on NMU's own accounts](#deploying-on-nmus-own-accounts) · [Environment variables](#environment-variables) · [Run locally](#run-locally) · [Working on the code](#working-on-the-code) · [Current status](#current-status)
 
 ## What the app does
 
 | Page | What it's for |
 |---|---|
-| **Overview** | Active programs, tasks due this week, overdue tasks and overall completion (click a number to see the list), and the programs table with search, filters and CSV export. |
+| **Overview** | Active programs, tasks due this week, overdue tasks and overall completion (click a number to see the list), and the programs table. |
 | **My tasks** | The signed-in person's tasks, with filters (due soon, overdue, blocked…), search and sorting. |
-| **Programs** | Every program. Each program page has the tabs **Overview, Tasks, Timeline, Team, Activity and Resources**. |
-| **Resources tab** | Program links (Google Drive folders, docs, websites) and uploaded files, plus everything attached to the program's tasks. |
-| **Task details** | Status, owners (one or more), due date, priority, name and description, prerequisites, files and links, and notes. |
-| **Timeline / Calendar** | Task deadlines by program, and a month/week calendar. |
+| **Programs** | Every program, with search, filters, CSV export and the Trash. Each program page has the tabs **Overview, Tasks, Timeline, Team, Activity and Resources**, plus **Add task**, **Adjust dates**, **Export** and **Move to trash**. |
+| **Task details** | Status, owners (one or more), due date, priority, name and description, prerequisites, files and links, and notes. Managers can **Remove from program** (restorable from the Tasks tab). |
+| **Schedule** | Every task deadline on a month/week calendar or a timeline, color-coded by program. |
 | **Templates** | Edit template steps: name, days from program start, priority and planning phase. |
-| **Airtable data** | Admins can browse every table in the base (read-only). |
-| **Settings** | Change password; admins manage accounts and check the Airtable connection (**Check tables and fields**). |
+| **Notifications** | Task assignments and program updates, and messages between teammates (send, reply, see what you sent). |
+| **Airtable data** | Admins only: browse every table in the base (read-only) and check that all needed tables and fields exist. |
+| **Settings** | Change your password. Admins also create accounts, choose roles and turn off access. |
 
 Other behaviour:
-- Moving a program's start date shifts the open tasks' dates with it.
+- Creating a program from a template creates every task with an owner, due date and prerequisites. If the program starts sooner than the template expects, the early steps are fitted between today and the start date so nothing starts out overdue.
+- Moving a program's start date shifts its open tasks' dates with it.
 - A task can't be completed until its prerequisites are done; an admin can override this and give a reason.
-- People get in-app notifications when they're assigned work or a task becomes ready, and can send each other messages (optionally about a program) from the Notifications page.
 
-The **Airtable** status in the sidebar shows whether data is live, saving, or failed to save.
+## How the system is built
+
+```
+ Browser (staff)                Railway                          Airtable
+┌──────────────────┐  HTTPS  ┌────────────────────────┐  REST API ┌──────────────────────┐
+│ Front end        │ ──────▶ │ Back end               │ ────────▶ │ Database             │
+│ public/          │ ◀────── │ server.js (Node.js 22) │ ◀──────── │ the shared base      │
+│ HTML, CSS, JS    │  JSON   │ sign-in, permissions,  │  token    │ (Users, Session,     │
+└──────────────────┘         │ API, date planning     │           │  Work, Steps, …)     │
+                             └────────────────────────┘           └──────────────────────┘
+```
+
+| Part | What it is |
+|---|---|
+| **Front end** | A single page in `NMU Program Management/public/` (`index.html`, `app.js`, `styles.css`). Plain HTML, CSS and JavaScript: no framework and no build step. It talks only to our back end, never to Airtable directly. |
+| **Back end** | `NMU Program Management/server.js`, a Node.js 22 web server with **no npm dependencies**. It serves the front end, signs people in, checks every permission, plans task dates from templates, and reads and writes Airtable. |
+| **Database** | **Airtable only.** `airtable-store.js` turns Airtable records into programs and tasks; `airtable-client.js` handles the Airtable API (10 records per write, about 5 requests per second, automatic retries). Every table and field name is in `airtable-schema.js`. Nothing is stored on the server's disk. |
+| **Hosting** | Railway runs `npm start` from the repository root and redeploys whenever `main` changes. |
+| **Automations** | The Airtable base has **no Airtable automations**. The app's own automatic behaviour runs inside the server when someone acts: generating tasks from a template, fitting dates to a short lead time, shifting dates when a start date moves, and sending in-app notifications. There are no scheduled jobs and no email. |
+
+## How we built it with AI
+
+**Tools**
+- **Claude** (Anthropic), used through Claude Code: most of the code, tests and documentation in this repository.
+- **GitHub Copilot:** used by a teammate while writing code in their editor.
+
+The first prototype was generated with AI. It kept its own SQLite database and treated Airtable as a secondary copy that had to be synced by hand, which caused conflicts and drift. We removed SQLite and made Airtable the only data store.
+
+**Rules we gave the AI agent**
+- Airtable is the only place data lives. No local database and no second copy.
+- Tokens and secrets go only in environment variables. Never in code, Git, the browser, or the chat.
+- Never store a password. Store only a scrypt hash.
+- Never commit `.env`.
+- Never write Airtable's formula or lookup fields, and never delete or rename existing tables or fields.
+- Don't claim an integration works unless it is implemented and tested.
+- Run the full test suite after every change, and check UI changes in a real (headless) browser before committing.
+- One change per branch, opened as a pull request. A teammate reviews and merges it; merging deploys.
+- Explain results to the team in plain language.
+
+People made the decisions. We reviewed every pull request, tested the app ourselves, and decided what to build from the RFP and NMU's feedback.
+
+## Deploying on NMU's own accounts
+
+These steps start from nothing and use only NMU's own accounts. Nothing depends on a student's account.
+
+### 1. Copy the code to NMU's GitHub
+
+1. Create (or sign in to) NMU's GitHub account or organization.
+2. Ask the current owner to **transfer** the repository to NMU (Settings → Danger Zone → Transfer ownership), or open the repository and click **Fork** to copy it into NMU's account.
+3. The repository contains no credentials. Keep it that way.
+
+### 2. Copy the Airtable base to NMU's Airtable
+
+1. Open the shared base link the team provided and choose **Copy base** into NMU's workspace. This copies the tables, fields and template data; it contains no real staff data.
+2. Note the new base's ID: it is the part of the base's URL that starts with `app`.
+3. Create a personal access token at https://airtable.com/create/tokens:
+   - Scopes: `data.records:read`, `data.records:write`, `schema.bases:read`.
+   - Access: only the new base.
+   - Copy the token once; Airtable won't show it again. Keep it in a password manager.
+   - Create it from an account that will stay at NMU (not a personal or student account).
+4. Remove the sample people from the `Users` table and add real staff through the app instead (step 5).
+
+### 3. Deploy on Railway
+
+1. Create (or sign in to) NMU's Railway account and add a payment method if needed.
+2. **New Project → Deploy from GitHub repo** and choose NMU's copy of the repository. Leave **Root Directory** empty.
+3. Open the service's **Variables** and add the required variables listed in [Environment variables](#environment-variables).
+4. **Settings → Networking → Generate Domain** to get a public web address.
+5. Railway builds and starts the app. In **Deployments → View logs**, look for `Using Airtable base app…` with the new base ID.
+
+### 4. Check the Airtable connection
+
+Sign in (step 5), open **Airtable data**, and click **Check tables and fields**. It should report nothing missing. If something is missing, add it in Airtable with exactly the name shown (see [Preparing a different base](#preparing-a-different-base)).
+
+### 5. First sign-in
+
+1. Open the Railway web address and sign in with `NMU_ADMIN_EMAIL` and `NMU_ADMIN_PASSWORD`. On start-up the app creates this administrator in `Users`.
+2. Go to **Settings → Change your password**.
+3. In **Settings (Admin settings)**, create an account for each teammate with the role they need (Employee, Program Manager or Administrator), and share each temporary password privately.
+4. In Airtable, link each teammate in `Users` to their job in the `Roles` table. Template steps are assigned by role, so this decides who gets each task when a program is created.
+
+### Updating the app later
+
+Merge a change into `main` in NMU's repository; Railway redeploys automatically. If the change adds an Airtable field, add the field in Airtable **before** merging.
+
+### Preparing a different base
+
+To connect the app to another base (for example, NMU's existing one), the base needs the tables and fields the app uses. With that base's token in `NMU Program Management/.env`:
+
+```sh
+cd "NMU Program Management"
+npm run airtable:setup              # lists missing tables and fields; changes nothing
+npm run airtable:setup -- --apply   # creates them (never deletes or renames anything)
+```
+
+`--apply` also needs the `schema.bases:write` scope and **Creator** permission on the base. Without that, a Creator can add the listed fields by hand; names must match exactly. Table and field names can also be changed in `airtable-schema.js` if the base uses different ones.
+
+## Environment variables
+
+Set these in Railway → Variables (or in `NMU Program Management/.env` for local runs). Names only; never put values in the repository.
+
+| Variable | Required | What it is |
+|---|---|---|
+| `AIRTABLE_API_KEY` | Yes | Airtable personal access token for the base (scopes above). |
+| `AIRTABLE_BASE_ID` | Yes | The base ID, starting with `app`. |
+| `NMU_AUTH_MODE` | Yes | Set to `required` so everyone must sign in. |
+| `NMU_ADMIN_EMAIL` | Yes | Email of the first administrator. |
+| `NMU_ADMIN_PASSWORD` | Yes | That administrator's first password (12+ characters). Changing it later doesn't reset an existing password. |
+| `NMU_SESSION_SECRET` | Yes | A long random string that signs sign-in cookies (for example, the output of `openssl rand -hex 32`). Changing it signs everyone out. |
+| `NMU_ADMIN_NAME` | No | Display name for the first administrator. |
+| `NODE_ENV` | No | `production` also turns on required sign-in. |
+| `PORT` | No | Set by Railway automatically. Locally it defaults to 3000. |
+| `NMU_AIRTABLE_CACHE_MS` | No | How long a table is reused before it's re-read. Default 15000 (15 seconds). |
+| `NMU_AIRTABLE_MIN_INTERVAL_MS` | No | Minimum gap between Airtable requests. Default 210 (stays under Airtable's 5 requests per second). |
 
 ## Run locally
 
@@ -40,7 +155,7 @@ npm run dev:mock
 
 `dev:mock` runs the app against an in-memory copy of the base filled with fictional demo data, so you need no token, and nothing is saved when it stops. Open http://localhost:3000. In this mode you aren't asked to sign in, and the top bar lets you switch between demo people to see each role.
 
-To run the app against the real base:
+To run the app against a real base:
 1. Copy `.env.example` to `.env`.
 2. Fill in `AIRTABLE_API_KEY` and `AIRTABLE_BASE_ID`.
 3. Run `npm start`.
@@ -49,41 +164,9 @@ To run the app against the real base:
 
 From the repository root, `npm start` and `npm test` also work. The root `package.json` is only there so Railway can detect Node.js and start the app from its subfolder.
 
-## Deploying (Railway)
-
-Railway deploys `main` automatically. In the Railway service settings, leave **Root Directory** empty. Set these variables:
-
-| Variable | Value |
-|---|---|
-| `AIRTABLE_API_KEY` | Airtable personal access token. Needs scopes `data.records:read` and `data.records:write`, plus `schema.bases:read`, on the NMU base. |
-| `AIRTABLE_BASE_ID` | The base ID (starts with `app`; it's in the base's URL). |
-| `NMU_AUTH_MODE` | `required` |
-| `NMU_ADMIN_EMAIL`, `NMU_ADMIN_PASSWORD` | The first administrator. Password must be 12+ characters. |
-| `NMU_SESSION_SECRET` | A long random string that signs sign-in cookies. Make one with `openssl rand -hex 32`. |
-
-On start-up the server creates the administrator in the Airtable `Users` table if needed. The Railway log shows which Airtable base it uses (`Using Airtable base app…`).
-
-### Preparing the Airtable base
-
-The app uses the base's existing tables and adds a few fields of its own. To see what's missing, run this with the base's token in `.env`:
-
-```sh
-cd "NMU Program Management"
-npm run airtable:setup              # lists missing tables and fields; changes nothing
-npm run airtable:setup -- --apply   # creates them (never deletes or renames anything)
-```
-
-`--apply` needs two things:
-- `schema.bases:write` added to the token's scopes.
-- **Creator** (or owner) permission on the base for the token's owner.
-
-If you don't have that, a Creator can add the listed fields by hand in Airtable. Names must match exactly. The server notices new fields without a restart. In the app, **Settings → Check tables and fields** confirms everything is in place.
-
-As of 2026-11-19 the NMU base has every table and field the app needs.
-
 ## Working on the code
 
-Each teammate works in their own clone, on their own branch. Never work directly on `main`.
+Work on your own branch. Never work directly on `main`.
 
 ```sh
 git switch main
@@ -96,33 +179,43 @@ git commit -m "Describe the change"
 git push -u origin feature/short-description
 ```
 
-Open a pull request into `main` and have a teammate review it. Railway deploys `main`, so **merging changes the live site**. Don't force-push shared branches.
+Open a pull request into `main` and have someone review it. Railway deploys `main`, so **merging changes the live site**.
 
 The tests (`npm test`) run the whole app against a fake Airtable API that behaves like the real one, so they need no token. They cover:
-- programs, tasks and permissions
-- sign-in
-- files and links
+- programs, tasks, templates and permissions for each role
+- sign-in and accounts
+- files and links, messages, trash and removed tasks
 - that the app never writes Airtable's formula fields
 
 ## Current status
 
-**Working (Nov 2026)**
+**Working (December 2026)**
 - Airtable-only data with live sync
-- Email and password sign-in with four roles (Admin, Program Manager, Employee, External Partner)
-- Programs created from templates, with tasks, multiple owners, prerequisites and timeline shifts
-- Calendar
+- Email and password sign-in with three roles for new accounts: Administrator, Program Manager and Employee
+- Programs created from templates, with tasks, multiple owners, prerequisites, date fitting and timeline shifts
+- Adding tasks, and removing and restoring tasks
+- Schedule calendar and timeline
 - Files (up to 5 MB, stored as Airtable attachments) and links, per program and per task
-- CSV export of programs and tasks
+- In-app notifications and messages between teammates
+- CSV export of one program, a list of programs, or their tasks
+- Trash for programs, with restore
 
 **Not built yet**
-- Email reminders
-- Creating, duplicating or deleting templates in the app (edit them in Airtable)
-- Saving a finished program as a new template
-- "Open in Google Sheets" (CSV files open in Sheets via File → Import)
+- Email or calendar reminders (notifications appear only inside the app)
+- Password reset. Neither the person nor an admin can reset a forgotten password in the app yet; people can only change a password they know.
+- Asking a teammate to cover your tasks while you're away (managers can reassign tasks)
+- Creating, duplicating or deleting templates in the app (do this in Airtable)
+- Pages for external partners (the role exists in the code, but new accounts can't be given it)
 - Google sign-in
-- A manual "Blocked" status (Blocked is shown automatically when prerequisites are open)
+
+**Known limitations**
+- Only the Learn to Swim (non-YMCA) template has steps in the shared base. Other templates create no tasks until their steps are added in Airtable.
+- "Today" is calculated in UTC, so after 4 p.m. Pacific time, due-today and overdue labels can be one day early.
+- Sign-in attempt limits and sign-out records are kept in the server's memory and reset when the server restarts.
 
 **Safeguards**
 - The app never writes Airtable's formula or lookup fields: `Session Name`, `End Date`, `Due Date`, `Status`, `Assignee` and `Effective Due Date`.
-- Deleting a program moves it to the **trash** (Programs → Trash): it's hidden from everyone but stays in Airtable and can be restored. Only an admin can delete a trashed program for good, which removes its Session, Work and Resources records. Removing a file or link deletes only that `Resources` record.
+- Deleting a program moves it to the **Trash** (Programs → Trash): it's hidden from everyone but stays in Airtable and can be restored. Only an admin can delete a trashed program for good, which removes its Session, Work and Resources records.
+- Removing a task only marks it `Removed`; the Work record stays and can be restored.
+- Removing a file or link deletes only that `Resources` record.
 - Demo data from `dev:mock` or `npm run airtable:seed -- --demo` is fictional.

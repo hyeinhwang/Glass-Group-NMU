@@ -2,7 +2,7 @@
 
 Technical notes for the NMU program operations app. For what the app does, deploying and team workflow, see the [repository README](../README.md).
 
-**Airtable is the system of record.** There is no app database. Every screen reads the NMU Airtable base and every change is written straight back to it, so people can keep working in Airtable and in the app at the same time.
+**Airtable is the system of record.** There is no app database. Every screen reads the Airtable base and every change is written straight back to it, so people can keep working in Airtable and in the app at the same time.
 
 ## Run locally
 
@@ -31,7 +31,7 @@ Open http://localhost:3000. Never commit `.env` or paste a token anywhere else.
 
 | App concept | Airtable table | Notes |
 |---|---|---|
-| People and roles | `Users` | `Rights` = Admin / Program Manager / Employee / External Partner. Users with no Rights, or `Status` Inactive, can't sign in. `Password Hash` holds a scrypt hash, never a password. `App Access Disabled` turns off sign-in. `Roles` (job roles) decide who gets template tasks. |
+| People and roles | `Users` | `Rights` = Admin / Program Manager / Employee (External Partner still works for existing records, but new accounts can't be given it). Users with no Rights, or `Status` Inactive, can't sign in. `Password Hash` holds a scrypt hash, never a password. `App Access Disabled` turns off sign-in. `Roles` (job roles) decide who gets template tasks. |
 | Templates | `Template List` + `Steps` | Step `Days` = days from program start, ordered by `Days` then `ID`. `Roles` picks the default owner (a teammate linked to that Role, else by Rights). `Dependencies` become task prerequisites. The app adds `Priority` and `Milestone`. Templates with an archived/inactive `Status` are hidden. |
 | Places | `Region`, `Site`, `Instructors` | A program's location (`Program Location`, "City, ST"), host (`Program Name`) and region come from its `Site`. Creating a program picks a Site, or adds a new one. |
 | Programs | `Session` | `Session Name` and `End Date` are the base's formulas; the app writes `Start Date` and `Duration (Days)` and lets the base compute them. The app adds `Program Type`, `Description`, `Project Manager`, `Team` and `Details` (JSON for extra intake fields). |
@@ -41,7 +41,7 @@ Open http://localhost:3000. Never commit `.env` or paste a token anywhere else.
 
 `Templates ->`, `Programs ->` and `WIP ->` are divider tables and are not required.
 
-**Work fields.** The app reads `Task Status`, the due date (`Due Date Override`, then `Planned Due Date`, then the base's `Effective Due Date` and `Due Date` formulas) and `Assigned To`. It writes `Task Status`, `Due Date Override`, `Assigned To` and `Completed Date`, and the app-owned `Task Name`, `Description`, `Priority`, `Milestone`, `Planned Due Date` and `Prerequisites`. When `Task Name` is empty the task is named by the base's `Unique` formula (the step's name). `Notes` is left alone. Removing a task in the app only checks `Removed` (a checkbox); the task disappears from the program, progress, My tasks and the calendar, and can be restored from the program's Tasks tab. `Due Date`, `Status`, `Assignee` and `Effective Due Date` are formulas or lookups and are never written; the code refuses to. Work and Session records are never deleted (except a program whose creation fails half-way). Files and links in `Resources` are deleted when someone removes them in the app.
+**Work fields.** The app reads `Task Status`, the due date (`Due Date Override`, then `Planned Due Date`, then the base's `Effective Due Date` and `Due Date` formulas) and `Assigned To`. It writes `Task Status`, `Due Date Override`, `Assigned To` and `Completed Date`, and the app-owned `Task Name`, `Description`, `Priority`, `Milestone`, `Planned Due Date` and `Prerequisites`. When `Task Name` is empty the task is named by the base's `Unique` formula (the step's name). `Notes` is left alone. Removing a task in the app only checks `Removed` (a checkbox); the task disappears from the program, progress, My tasks and the calendar, and can be restored from the program's Tasks tab. `Due Date`, `Status`, `Assignee` and `Effective Due Date` are formulas or lookups and are never written; the code refuses to. Work and Session records are deleted only when an admin deletes a trashed program for good (and when a program's creation fails half-way). Files and links in `Resources` are deleted when someone removes them in the app.
 
 `Planned Due Date` is the date the app calculates from the template. When a program's start date moves, open tasks' planned dates move with it; completed tasks and tasks with a `Due Date Override` keep their dates.
 
@@ -68,16 +68,18 @@ All seeded people and programs are fictional.
 - **Task details → Files & links:** add a link or upload files for one task.
 - Files are stored in Airtable. Downloads go through the app, which asks Airtable for a fresh file URL each time (Airtable's URLs expire after a few hours). For files over 5 MB, put them in Google Drive and add a link.
 - Internal teammates on a program can add files and links; external partners can only add them to their own tasks. The person who added an item, a program manager on the program, or an admin can remove it.
-- **Export** (Overview and Programs): *Programs · CSV* uses the current search and filters; *All tasks in these programs · CSV* lists every task in them. CSV files open in Excel or Google Sheets (File → Import). Direct "Open in Google Sheets" would need Google sign-in and isn't built.
+- **Export on a program's page:** one CSV with the program's details on top and all its tasks below.
+- **Export on the Programs list:** *Program summary* (one row per program) or *Task list* (one row per task), both for the programs currently shown by the search and filters.
+- CSV files open in Excel or Google Sheets (File → Import). Direct "Open in Google Sheets" would need Google sign-in and isn't built.
 
 ## Roles
 
 | Role | Can do |
 |---|---|
 | Admin | Everything: all programs, accounts, templates, Airtable data browser |
-| Program Manager | Create programs; manage programs they run or belong to; edit templates; view all programs |
-| Employee | Programs they belong to; update and comment on tasks they own |
-| External Partner | Only the tasks assigned to them |
+| Program Manager | Create programs; manage programs they run or belong to (add, remove and restore tasks, adjust dates, trash); edit templates; view all programs |
+| Employee | View all programs; update and comment on tasks they own; send messages |
+| External Partner | Only the tasks assigned to them. Kept for existing records; new accounts can't be given this role, and it has no pages of its own yet. |
 
 In local demo mode (no `NMU_AUTH_MODE=required`), the top bar lets you switch between people to preview each role.
 
@@ -92,7 +94,7 @@ Set these service variables:
   - If the user exists but isn't an Admin, it makes them Admin and sets this password. This replaces their `Rights`.
   - If the user is an Admin with no password, it sets this one.
   - An Admin who already has a password keeps it, so changing the variable later doesn't reset the password; use **Settings → Change your password**.
-- `NMU_SESSION_SECRET` (recommended): a long random string used to sign session cookies. Without it the secret is derived from the Airtable token.
+- `NMU_SESSION_SECRET`: a long random string used to sign session cookies. Set it in production. Without it the secret is derived from the Airtable token, so rotating the token would sign everyone out.
 
 No volume is needed: the app keeps no data on disk.
 
@@ -109,7 +111,7 @@ Passwords are stored only as scrypt hashes. Sessions are signed HttpOnly, SameSi
 | `seed-data.js` | Fictional demo data for `dev:mock`, `airtable:seed` and tests |
 | `scripts/` | `airtable-setup.js`, `airtable-seed.js`, `dev-mock.js` |
 | `public/` | The single-page front end (`index.html`, `app.js`, `styles.css`, logos) |
-| `test/` | Node test suites, the mock Airtable server, and `fixtures/nmu-base.js` (the real base's layout on 2026-11-18) |
+| `test/` | Node test suites, the mock Airtable server, and `fixtures/nmu-base.js` (the shared base's layout on 2026-11-18; that base is a copy of NMU's sample data) |
 
 ## Tests
 
