@@ -81,14 +81,18 @@ These steps start from nothing and use only NMU's own accounts. Nothing depends 
 
 ### 2. Copy the Airtable base to NMU's Airtable
 
-1. Open the shared base link the team provided and choose **Copy base** into NMU's workspace. This copies the tables, fields and template data; it contains no real staff data.
+1. Open the shared base link the team provided and choose **Copy base** into NMU's workspace. This copies the tables and fields the app needs. Its records are NMU's **sample data**, not real operating data, and it contains no real staff.
 2. Note the new base's ID: it is the part of the base's URL that starts with `app`.
 3. Create a personal access token at https://airtable.com/create/tokens:
    - Scopes: `data.records:read`, `data.records:write`, `schema.bases:read`.
    - Access: only the new base.
    - Copy the token once; Airtable won't show it again. Keep it in a password manager.
    - Create it from an account that will stay at NMU (not a personal or student account).
-4. Remove the sample people from the `Users` table and add real staff through the app instead (step 5).
+4. Replace the sample data with NMU's real data. Everything in the shared base is sample data, so before staff rely on the app:
+   - **Templates:** in `Template List` and `Steps`, enter NMU's real steps for each of the four templates (YMCA and non-YMCA, Learn to Swim and Swim Safely Series): name, description, days before or after the start, role, priority and planning phase. The sample base has example steps for one template only. Steps can also be added and edited in the app on the **Templates** page.
+   - **Roles:** check that `Roles` lists NMU's real job roles.
+   - **Places and instructors:** replace the sample `Region`, `Site` and `Instructors` records with NMU's own.
+   - **People:** delete the sample people in `Users` and add real staff through the app instead (step 5).
 
 ### 3. Deploy on Railway
 
@@ -209,7 +213,7 @@ The tests (`npm test`) run the whole app against a fake Airtable API that behave
 - Google sign-in
 
 **Known limitations**
-- Only the Learn to Swim (non-YMCA) template has steps in the shared base. Other templates create no tasks until their steps are added in Airtable.
+- The shared base holds NMU's sample data, not real operating data. NMU needs to enter its real steps for all four templates before creating real programs; the sample has example steps for the non-YMCA Learn to Swim template only, and the other three create no tasks until steps are added. The same goes for roles, sites, regions and instructors.
 - "Today" is calculated in UTC, so after 4 p.m. Pacific time, due-today and overdue labels can be one day early.
 - Sign-in attempt limits and sign-out records are kept in the server's memory and reset when the server restarts.
 
