@@ -913,7 +913,7 @@ function templateStepRow(task, roles, phases) {
   const roleId = (task.roleIds || [])[0] || "";
   return `<tr class="template-step" data-step-id="${escapeHtml(task.id || "")}">
     <td class="step-name"><input class="template-task-title" aria-label="Task name" placeholder="What needs to be done" value="${escapeHtml(task.title || "")}" required>
-      <textarea class="template-task-description" aria-label="Task details" rows="1" placeholder="Details (optional)">${escapeHtml(task.description || "")}</textarea></td>
+      <label class="step-description-label">Description<textarea class="template-task-description" rows="1" placeholder="What this task involves (optional)">${escapeHtml(task.description || "")}</textarea></label></td>
     <td class="step-when"><div class="when-field"><input class="template-task-days" aria-label="Number of days" type="number" min="0" max="1000" step="1" value="${Math.abs(days)}" required><span class="when-unit">days</span>
       <select class="template-task-direction" aria-label="Before or after the program starts"><option value="before" ${days<0?"selected":""}>before start</option><option value="after" ${days>=0?"selected":""}>after start</option></select></div></td>
     <td><select class="template-task-priority" aria-label="Priority">${["Low","Medium","High"].map((level)=>`<option ${(task.priority||"Medium")===level?"selected":""}>${level}</option>`).join("")}</select></td>
@@ -933,7 +933,7 @@ async function openTemplateEditor(templateId) {
         <div class="template-toolbar"><div><b id="template-count"></b><small>Each program gets these tasks, with due dates counted from its start date.</small></div>
           <input type="search" id="template-search" placeholder="Find a task…" aria-label="Find a task"><button type="button" class="button ghost" data-add-step>＋ Add task</button></div>
         <datalist id="template-phases">${phases.map((phase)=>`<option value="${escapeHtml(phase)}">`).join("")}</datalist>
-        <div class="table-wrap"><table class="task-table template-steps"><colgroup><col><col class="col-due"><col class="col-priority"><col class="col-phase">${roles.length?'<col class="col-role">':""}<col class="col-remove"></colgroup><thead><tr><th>Task</th><th>Due</th><th>Priority</th><th>Planning phase</th>${roles.length?"<th>Who does it</th>":""}<th><span class="sr-only">Remove</span></th></tr></thead>
+        <div class="table-wrap"><table class="task-table template-steps"><colgroup><col><col class="col-due"><col class="col-priority"><col class="col-phase">${roles.length?'<col class="col-role">':""}<col class="col-remove"></colgroup><thead><tr><th>Task name &amp; description</th><th>Due</th><th>Priority</th><th>Planning phase</th>${roles.length?"<th>Who does it</th>":""}<th><span class="sr-only">Remove</span></th></tr></thead>
           <tbody>${template.tasks.map((task)=>templateStepRow(task, roles, phases)).join("")}</tbody></table></div>
         <p class="form-hint template-empty" hidden>No tasks match your search.</p>
       </div><footer class="modal-actions"><span class="template-changes" id="template-changes"></span><button type="button" class="button ghost" data-action="close-modal">Cancel</button><button type="submit" class="button primary">Save template</button></footer></form></section></div>`;

@@ -761,3 +761,6 @@ button.brand:focus-visible { outline: 2px solid #9fdcf5; outline-offset: 2px; bo
 .template-steps .col-role { width: 200px; }
 .template-steps .template-task-days { width: 60px; flex-basis: 60px; padding: 7px 8px; }
 .template-steps select { padding: 7px 24px 7px 9px; }
+.template-steps .step-description-label { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.template-steps .step-description-label .template-task-description { margin-top: 3px; }
+.template-steps .step-description-label .template-task-description { font-weight: 400; }
