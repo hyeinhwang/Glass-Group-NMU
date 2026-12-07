@@ -260,8 +260,9 @@ function templateResponse(model, template, { full = true } = {}) {
     tasks: model.templateTasks.filter((step) => step.template_id === template.id).map((step) => ({
       id: step.id, title: step.title, description: step.description, relativeDueDays: step.relative_due_days,
       priority: step.priority, milestone: step.milestone,
-      ...(full ? { defaultRole: step.default_role, roleName: step.role_name || "", dependencyIndex: step.dependency_index } : {})
-    }))
+      ...(full ? { defaultRole: step.default_role, roleName: step.role_name || "", roleIds: step.role_ids || [], dependencyIndex: step.dependency_index } : {})
+    })),
+    ...(full ? { roles: model.roles || [] } : {})
   };
 }
 const integrationStatus = () => {
@@ -476,7 +477,7 @@ async function handleApi(request, response, url) {
     if (!canManageTemplates(user)) return send(response, 403, { error: "Only administrators and program managers can edit program templates." });
     const template = model.templates.find((item) => item.id === pathId(path, "/api/templates/"));
     if (!template) return send(response, 404, { error: "Template not found." });
-    return send(response, 200, templateResponse(model, template, { full: false }));
+    return send(response, 200, templateResponse(model, template)); // full: the editor needs roles too
   }
   if (request.method === "PATCH" && path.startsWith("/api/templates/")) {
     if (!canManageTemplates(user)) return send(response, 403, { error: "Only administrators and program managers can edit program templates." });
@@ -486,18 +487,49 @@ async function handleApi(request, response, url) {
     if (typeof input.name !== "string" || !input.name.trim() || !Array.isArray(input.tasks)) {
       return send(response, 400, { error: "A template name and task list are required." });
     }
+    // Each task either has the id of one of this template's steps (an edit) or no id (a new
+    // step). Steps left out are taken out of the template; their records stay in Airtable.
     const storedSteps = model.templateTasks.filter((step) => step.template_id === template.id);
-    if (input.tasks.length !== storedSteps.length || input.tasks.some((task) =>
-      typeof task.title !== "string" || !task.title.trim() || !Number.isInteger(Number(task.relativeDueDays))
-      || !["Low", "Medium", "High"].includes(task.priority) || typeof task.milestone !== "string" || !task.milestone.trim())) {
-      return send(response, 400, { error: "Each existing template task needs a title, whole-number relative deadline, priority, and milestone." });
+    const storedIds = new Set(storedSteps.map((step) => step.id));
+    const roleIds = new Set((model.roles || []).map((role) => role.id));
+    const tasks = input.tasks.map((task) => ({
+      id: task.id ? String(task.id) : null, title: String(task.title || "").trim(), description: String(task.description || ""),
+      relativeDueDays: Number(task.relativeDueDays), priority: task.priority, milestone: String(task.milestone || "").trim(),
+      roleIds: task.roleId === undefined ? undefined : (task.roleId ? [String(task.roleId)] : [])
+    }));
+    if (!tasks.length) return send(response, 400, { error: "A template needs at least one task." });
+    if (tasks.length > 500) return send(response, 400, { error: "A template can have at most 500 tasks." });
+    if (tasks.some((task) => task.id && !storedIds.has(task.id))) return send(response, 400, { error: "A task doesn't belong to this template. Reload and try again." });
+    if (new Set(tasks.filter((task) => task.id).map((task) => task.id)).size !== tasks.filter((task) => task.id).length) {
+      return send(response, 400, { error: "A task appears twice. Reload and try again." });
     }
+    const invalid = tasks.findIndex((task) => !task.title || !Number.isInteger(task.relativeDueDays) || Math.abs(task.relativeDueDays) > 1000
+      || !["Low", "Medium", "High"].includes(task.priority) || !task.milestone || (task.roleIds || []).some((id) => !roleIds.has(id)));
+    if (invalid !== -1) {
+      return send(response, 400, { error: `Task ${invalid + 1} needs a name, a whole number of days, a priority, a planning phase and a valid role.` });
+    }
+    const keptIds = new Set(tasks.filter((task) => task.id).map((task) => task.id));
+    const removedIds = storedSteps.filter((step) => !keptIds.has(step.id)).map((step) => step.id);
+    const waitsOn = new Map(storedSteps.map((step) => [step.id, step.dependency_step_id]));
+    const numbered = storedSteps.some((step) => step.numbered_dependency);
+
     await store.updateTemplate(template.id, { name: input.name.trim(), description: String(input.description || "") });
-    await store.updateSteps(input.tasks.map((task, index) => ({
-      id: storedSteps[index].id, title: task.title.trim(), description: String(task.description || ""),
-      relativeDueDays: Number(task.relativeDueDays), priority: task.priority, milestone: task.milestone.trim()
-    })));
-    return send(response, 200, { ok: true });
+    await store.updateSteps(tasks.filter((task) => task.id));
+    const createdIds = await store.createSteps(template.id, tasks.filter((task) => !task.id));
+    await store.detachSteps(template.id, removedIds, [...keptIds, ...createdIds]);
+
+    // Bases that store "depends on step N" as a number: renumber after the order changed.
+    if (numbered) {
+      const order = (await store.model()).templateTasks.filter((step) => step.template_id === template.id).map((step) => step.id);
+      const position = new Map(order.map((id, index) => [id, index + 1]));
+      const fixes = storedSteps.filter((step) => keptIds.has(step.id)).map((step) => {
+        const target = waitsOn.get(step.id);
+        const wanted = target && position.has(target) ? position.get(target) : null;
+        return wanted === (step.dependency_index || null) ? null : { id: step.id, dependsOn: wanted };
+      }).filter(Boolean);
+      await store.updateSteps(fixes);
+    }
+    return send(response, 200, { ok: true, added: createdIds.length, removed: removedIds.length });
   }
   if (request.method === "GET" && path.startsWith("/api/projects/")) {
     const projectId = pathId(path, "/api/projects/");

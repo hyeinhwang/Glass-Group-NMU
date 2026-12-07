@@ -137,6 +137,50 @@ test("managers remove a task from a program and restore it; the Airtable record 
   }
 });
 
+test("template editor adds and removes steps; dependencies follow the steps, not their positions", async () => {
+  const base = createMockAirtable({ tables: SCHEMA, rows: demoRows() });
+  const { call, stop } = await startApp(base);
+  const patch = (body, user = "u-jordan") => call("/api/templates/tpl-community", user, body, "PATCH");
+  try {
+    const before = (await call("/api/templates/tpl-community", "u-jordan")).body;
+    const steps = before.tasks;
+    // A step that waits on another, so we can check the link survives the reorder.
+    const waiter = steps.find((step) => step.dependencyIndex);
+    const target = steps[waiter.dependencyIndex - 1];
+    const removed = steps.find((step) => step.id !== waiter.id && step.id !== target.id && !steps.some((other) => other.dependencyIndex && steps[other.dependencyIndex - 1].id === step.id));
+    const kept = steps.filter((step) => step.id !== removed.id);
+    const added = { title: "Book the pool lifeguard", description: "Confirm with the facility", relativeDueDays: -200, priority: "High", milestone: "Planning" };
+
+    assert.equal((await patch({ name: before.name, description: "", tasks: [...kept, added] }, "u-mary")).status, 403);
+    assert.equal((await patch({ name: before.name, tasks: [] })).status, 400, "a template keeps at least one task");
+    assert.equal((await patch({ name: before.name, tasks: [...kept, { ...added, title: " " }] })).status, 400);
+    assert.equal((await patch({ name: before.name, tasks: [...kept, { ...added, id: "recNotOurs" }] })).status, 400);
+
+    const saved = await patch({ name: before.name, description: "", tasks: [...kept, added] });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.deepEqual([saved.body.added, saved.body.removed], [1, 1]);
+
+    const after = (await call("/api/templates/tpl-community", "u-jordan")).body;
+    assert.equal(after.tasks.length, steps.length);
+    assert.equal(after.tasks[0].title, "Book the pool lifeguard", "the new step is placed by its due day");
+    assert.ok(!after.tasks.some((step) => step.id === removed.id));
+    assert.ok(base.record(T.steps, removed.id), "the removed step's record is kept, only unlinked");
+    const waiterAfter = after.tasks.find((step) => step.id === waiter.id);
+    assert.equal(after.tasks[waiterAfter.dependencyIndex - 1].id, target.id, "the dependency still points at the same step");
+
+    const created = await call("/api/projects", "u-jordan", {
+      name: "Uses the edited template", programType: "Learn to Swim", siteId: "site-p-seattle", startDate: inDays(300),
+      projectManagerId: "u-jordan", templateId: "tpl-community", creationMode: "template", teamIds: []
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const project = (await call(`/api/projects/${created.body.projectId}`, "u-jordan")).body;
+    assert.ok(project.tasks.some((task) => task.title === "Book the pool lifeguard"));
+    assert.ok(!project.tasks.some((task) => task.title === removed.title));
+  } finally {
+    await stop();
+  }
+});
+
 test("a 141-step template on the real NMU base layout generates every task", async () => {
   const tables = NMU_BASE_2026_11_18.map((table) => {
     const app = SCHEMA.find((item) => item.name === table.name);

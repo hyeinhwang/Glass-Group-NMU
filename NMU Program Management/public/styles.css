@@ -722,3 +722,42 @@ button.brand:focus-visible { outline: 2px solid #9fdcf5; outline-offset: 2px; bo
 .removed-tasks[open] summary .panel-title::before { content: "▾ "; }
 .removed-tasks .task-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--line); }
 .removed-tasks .task-row small { display: block; color: var(--muted); }
+
+/* Template editor: name with details underneath, due date in words, add/remove rows. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.template-editor { width: min(1180px, calc(100vw - 36px)); }
+.template-toolbar { display: flex; align-items: center; gap: 12px; margin: 22px 0 10px; }
+.template-toolbar > div { flex: 1 1 auto; display: grid; gap: 2px; }
+.template-toolbar small { color: var(--muted); font-size: 13px; }
+.template-toolbar input[type="search"] { width: 220px; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.template-steps th { white-space: nowrap; }
+.template-steps td { vertical-align: top; padding-top: 10px; padding-bottom: 10px; }
+.template-steps input, .template-steps select, .template-steps textarea { width: 100%; min-height: 38px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; background: #fff; font: inherit; font-size: 14px; color: var(--ink); }
+.template-steps .step-name { width: 40%; min-width: 260px; }
+.template-steps .template-task-description { display: block; margin-top: 6px; min-height: 32px; resize: vertical; font-size: 13px; color: var(--muted); }
+.template-steps .when-field { display: flex; gap: 6px; }
+.template-steps .template-task-days { width: 72px; flex: 0 0 72px; }
+.template-steps .template-task-direction { flex: 1 1 auto; min-width: 140px; }
+.template-steps .step-remove { width: 44px; text-align: center; }
+.template-steps .step-remove .icon-button { width: 34px; height: 34px; font-size: 19px; color: var(--muted); }
+.template-steps .step-remove .icon-button:hover { color: #b3261e; background: #fdeceb; }
+.template-steps tr[data-step-id=""] td { background: #f3f8fd; }
+.template-changes { margin-right: auto; color: var(--muted); font-size: 14px; }
+.template-steps { table-layout: fixed; width: 100%; min-width: 0 !important; }
+.template-steps .col-due { width: 228px; }
+.template-steps .col-priority { width: 112px; }
+.template-steps .col-phase { width: 150px; }
+.template-steps .col-role { width: 170px; }
+.template-steps .col-remove { width: 48px; }
+.template-steps th, .template-steps td { padding-left: 6px; padding-right: 6px; }
+.template-steps .step-name { width: auto; min-width: 0; }
+.template-steps select { padding-right: 26px; text-overflow: ellipsis; }
+.template-editor .table-wrap { overflow-x: visible; }
+.modal.wide.template-editor { width: min(1180px, calc(100vw - 36px)); max-width: none; }
+.template-steps .when-field { align-items: center; } .template-steps .when-unit { color: var(--muted); font-size: 14px; } .template-steps .template-task-direction { min-width: 0; }
+.template-steps .col-due { width: 262px; }
+.template-steps .col-priority { width: 124px; }
+.template-steps .col-phase { width: 146px; }
+.template-steps .col-role { width: 200px; }
+.template-steps .template-task-days { width: 60px; flex-basis: 60px; padding: 7px 8px; }
+.template-steps select { padding: 7px 24px 7px 9px; }
