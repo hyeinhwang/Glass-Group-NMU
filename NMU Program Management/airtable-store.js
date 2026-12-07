@@ -265,10 +265,16 @@ export function createAirtableStore({ client, cacheMs = 15_000, schemaCacheMs = 
           })(),
           priority: ["High", "Medium", "Low"].find((level) => level.toLowerCase() === textValue(f[F.steps.priority]).toLowerCase()) || "Medium",
           milestone: textValue(f[F.steps.milestone]) || "Planning",
-          dependency_index: numberValue(f[F.steps.dependsOn]) ?? (legacyIndex || null)
+          dependency_index: numberValue(f[F.steps.dependsOn]) ?? (legacyIndex || null),
+          numbered_dependency: f[F.steps.dependsOn] !== undefined
         });
       });
+      // The step each one waits on, by record ID, so it survives steps being added or removed.
+      const own = templateTasks.filter((step) => step.template_id === template.id);
+      own.forEach((step) => { step.dependency_step_id = step.dependency_index ? own[step.dependency_index - 1]?.id || null : null; });
     }
+    const roles = roleRecords.map((record) => ({ id: record.id, name: roleNames.get(record.id) || "" })).filter((role) => role.name)
+      .sort((a, b) => a.name.localeCompare(b.name));
 
     const regions = regionRecords.map((record) => ({ id: record.id, name: textValue(record.fields?.[F.regions.name]) || record.id }))
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -422,7 +428,7 @@ export function createAirtableStore({ client, cacheMs = 15_000, schemaCacheMs = 
     const newestFirst = (a, b) => String(b.created_at).localeCompare(String(a.created_at));
     comments.sort(newestFirst); activities.sort(newestFirst); notifications.sort(newestFirst); resources.sort(newestFirst);
 
-    return { users, usersById, templates, templateTasks, projects, projectsById, tasks, tasksById, comments, activities, notifications, resources, regions, sites, sitesById, trashedProjects, trashedById, removedTasks, removedTasksById };
+    return { users, usersById, templates, templateTasks, projects, projectsById, tasks, tasksById, comments, activities, notifications, resources, regions, sites, sitesById, trashedProjects, trashedById, removedTasks, removedTasksById, roles };
   }
 
   // ------------------------------------------------------------ writing
@@ -540,16 +546,38 @@ export function createAirtableStore({ client, cacheMs = 15_000, schemaCacheMs = 
   async function updateTemplate(id, { name, description }) {
     await update(T.templates, [{ id, fields: { [F.templates.name]: name, [F.templates.description]: description } }]);
   }
+  async function stepFields(step) {
+    const fields = {};
+    if (step.title !== undefined) fields[F.steps.title] = step.title;
+    if (step.description !== undefined) fields[F.steps.description] = step.description;
+    if (step.relativeDueDays !== undefined) fields[F.steps.days] = step.relativeDueDays;
+    if (step.milestone !== undefined) fields[F.steps.milestone] = step.milestone;
+    if (step.priority !== undefined) {
+      const priority = await optionalChoice(T.steps, F.steps.priority, step.priority);
+      if (priority !== undefined) fields[F.steps.priority] = priority;
+    }
+    if (step.roleIds !== undefined && await liveField(T.steps, F.steps.roles)) fields[F.steps.roles] = step.roleIds;
+    if (step.dependsOn !== undefined) fields[F.steps.dependsOn] = step.dependsOn;
+    return fields;
+  }
   async function updateSteps(changes) {
     const records = [];
-    for (const step of changes) {
-      records.push({ id: step.id, fields: {
-        [F.steps.title]: step.title, [F.steps.description]: step.description, [F.steps.days]: step.relativeDueDays,
-        ...await (async () => { const priority = await optionalChoice(T.steps, F.steps.priority, step.priority); return priority === undefined ? {} : { [F.steps.priority]: priority }; })(),
-        [F.steps.milestone]: step.milestone
-      } });
-    }
-    await update(T.steps, records);
+    for (const step of changes) records.push({ id: step.id, fields: await stepFields(step) });
+    if (records.length) await update(T.steps, records);
+  }
+  // New steps are linked to their template; Days and ID decide where they fall in the list.
+  async function createSteps(templateId, steps) {
+    const records = [];
+    for (const step of steps) records.push({ fields: { ...await stepFields(step), [F.steps.template]: [templateId] } });
+    return records.length ? (await create(T.steps, records)).map((record) => record.id) : [];
+  }
+  // Taking a step out of a template unlinks it instead of deleting it, so tasks already
+  // created from it keep their name and history.
+  async function detachSteps(templateId, stepIds, remainingIds) {
+    if (!stepIds.length) return;
+    await update(T.steps, stepIds.map((id) => ({ id, fields: { [F.steps.template]: [] } })));
+    const listField = await liveField(T.templates, F.templates.steps);
+    if (listField?.type === "multipleRecordLinks") await update(T.templates, [{ id: templateId, fields: { [F.templates.steps]: remainingIds } }]);
   }
 
   async function addLink({ projectId, taskId, userId, title, url }) {
@@ -622,7 +650,7 @@ export function createAirtableStore({ client, cacheMs = 15_000, schemaCacheMs = 
   return {
     client, schema, model, invalidate, loadTable, status, checkSchema, browseTable,
     createUser, updateUser, createProject, updateProject, createTasks, updateTasks, deleteRecords,
-    addComment, logActivity, notify, sendMessage, markNotificationRead, updateTemplate, updateSteps,
+    addComment, logActivity, notify, sendMessage, markNotificationRead, updateTemplate, updateSteps, createSteps, detachSteps,
     addLink, addFile, freshFileUrl, removeResource, createSite, recordIdsLinkedTo
   };
 }

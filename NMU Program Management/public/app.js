@@ -906,10 +906,69 @@ function templateTaskPreview(templateId) {
   const template = state.data.templates.find((item)=>item.id===templateId);
   return (template?.tasks||[]).map((task)=>[task.title,task.relativeDueDays]);
 }
+// Template editor: one row per step, in the order they fall due. Rows can be added and
+// removed; nothing is saved until "Save template".
+function templateStepRow(task, roles, phases) {
+  const days = Number(task.relativeDueDays) || 0;
+  const roleId = (task.roleIds || [])[0] || "";
+  return `<tr class="template-step" data-step-id="${escapeHtml(task.id || "")}">
+    <td class="step-name"><input class="template-task-title" aria-label="Task name" placeholder="What needs to be done" value="${escapeHtml(task.title || "")}" required>
+      <label class="step-description-label">Description<textarea class="template-task-description" rows="1" placeholder="What this task involves (optional)">${escapeHtml(task.description || "")}</textarea></label></td>
+    <td class="step-when"><div class="when-field"><input class="template-task-days" aria-label="Number of days" type="number" min="0" max="1000" step="1" value="${Math.abs(days)}" required><span class="when-unit">days</span>
+      <select class="template-task-direction" aria-label="Before or after the program starts"><option value="before" ${days<0?"selected":""}>before start</option><option value="after" ${days>=0?"selected":""}>after start</option></select></div></td>
+    <td><select class="template-task-priority" aria-label="Priority">${["Low","Medium","High"].map((level)=>`<option ${(task.priority||"Medium")===level?"selected":""}>${level}</option>`).join("")}</select></td>
+    <td><input class="template-task-milestone" aria-label="Planning phase" list="template-phases" value="${escapeHtml(task.milestone || phases[0] || "Planning")}" required></td>
+    ${roles.length?`<td><select class="template-task-role" aria-label="Who does it"><option value="">The program’s manager</option>${roles.map((role)=>`<option value="${escapeHtml(role.id)}" ${role.id===roleId?"selected":""}>${escapeHtml(role.name)}</option>`).join("")}</select></td>`:""}
+    <td class="step-remove"><button type="button" class="icon-button" data-remove-step aria-label="Remove this task" title="Remove this task">×</button></td>
+  </tr>`;
+}
 async function openTemplateEditor(templateId) {
   try {
     const template = await api(`/api/templates/${encodeURIComponent(templateId)}`);
-    modalRoot.innerHTML = `<div class="modal-backdrop" data-close-modal><section class="modal wide" role="dialog" aria-modal="true" aria-labelledby="template-modal-title"><header class="modal-head"><div><h2 id="template-modal-title">Edit program template</h2><p>Changes apply to new programs; already generated tasks are not changed.</p></div><button class="modal-close" data-action="close-modal" aria-label="Close dialog">×</button></header><form id="template-form" data-template-id="${escapeHtml(template.id)}"><div class="modal-body"><div class="form-grid">${formField("Template name","templateName","text",{required:true,value:template.name})}${formField("Description","templateDescription","text",{value:template.description})}</div><div class="section-label">Template tasks · relative to program start date</div><div class="table-wrap"><table class="task-table"><thead><tr><th>Task</th><th>Days before / after start</th><th>Priority</th><th>Planning phase</th></tr></thead><tbody>${template.tasks.map((task,index)=>`<tr><td><input class="template-task-title" aria-label="Task ${index+1} title" value="${escapeHtml(task.title)}" required><input class="template-task-description" aria-label="Task ${index+1} description" value="${escapeHtml(task.description)}"></td><td><input class="template-task-days" aria-label="Task ${index+1} relative due days" type="number" step="1" value="${task.relativeDueDays}" required></td><td><select class="template-task-priority" aria-label="Task ${index+1} priority"><option ${task.priority==="Low"?"selected":""}>Low</option><option ${task.priority==="Medium"?"selected":""}>Medium</option><option ${task.priority==="High"?"selected":""}>High</option></select></td><td><input class="template-task-milestone" aria-label="Task ${index+1} planning phase" value="${escapeHtml(task.milestone)}" required></td></tr>`).join("")}</tbody></table></div></div><footer class="modal-actions"><button type="button" class="button ghost" data-action="close-modal">Cancel</button><button type="submit" class="button primary">Save template</button></footer></form></section></div>`;
+    const roles = template.roles || [];
+    const phases = [...new Set(template.tasks.map((task) => task.milestone).filter(Boolean))];
+    modalRoot.innerHTML = `<div class="modal-backdrop" data-close-modal><section class="modal wide template-editor" role="dialog" aria-modal="true" aria-labelledby="template-modal-title"><header class="modal-head"><div><h2 id="template-modal-title">Edit program template</h2><p>Changes apply to programs created from now on. Programs that already exist keep their tasks.</p></div><button class="modal-close" data-action="close-modal" aria-label="Close dialog">×</button></header>
+      <form id="template-form" data-template-id="${escapeHtml(template.id)}" data-has-roles="${roles.length?"1":""}"><div class="modal-body">
+        <div class="form-grid">${formField("Template name","templateName","text",{required:true,value:template.name})}${formField("Description","templateDescription","text",{value:template.description,placeholder:"What kind of program is this template for?"})}</div>
+        <div class="template-toolbar"><div><b id="template-count"></b><small>Each program gets these tasks, with due dates counted from its start date.</small></div>
+          <input type="search" id="template-search" placeholder="Find a task…" aria-label="Find a task"><button type="button" class="button ghost" data-add-step>＋ Add task</button></div>
+        <datalist id="template-phases">${phases.map((phase)=>`<option value="${escapeHtml(phase)}">`).join("")}</datalist>
+        <div class="table-wrap"><table class="task-table template-steps"><colgroup><col><col class="col-due"><col class="col-priority"><col class="col-phase">${roles.length?'<col class="col-role">':""}<col class="col-remove"></colgroup><thead><tr><th>Task name &amp; description</th><th>Due</th><th>Priority</th><th>Planning phase</th>${roles.length?"<th>Who does it</th>":""}<th><span class="sr-only">Remove</span></th></tr></thead>
+          <tbody>${template.tasks.map((task)=>templateStepRow(task, roles, phases)).join("")}</tbody></table></div>
+        <p class="form-hint template-empty" hidden>No tasks match your search.</p>
+      </div><footer class="modal-actions"><span class="template-changes" id="template-changes"></span><button type="button" class="button ghost" data-action="close-modal">Cancel</button><button type="submit" class="button primary">Save template</button></footer></form></section></div>`;
+    const form = document.getElementById("template-form");
+    const body = form.querySelector("tbody");
+    const originalCount = template.tasks.length;
+    const refreshCount = () => {
+      const rows = body.querySelectorAll(".template-step");
+      const added = body.querySelectorAll('.template-step[data-step-id=""]').length;
+      const removed = originalCount - (rows.length - added);
+      document.getElementById("template-count").textContent = `${rows.length} task${rows.length===1?"":"s"}`;
+      document.getElementById("template-changes").textContent = [added?`${added} new`:"", removed?`${removed} removed`:""].filter(Boolean).join(" · ");
+    };
+    refreshCount();
+    form.addEventListener("click", (event) => {
+      if (event.target.closest("[data-add-step]")) {
+        const last = [...body.querySelectorAll(".template-step")].pop();
+        body.insertAdjacentHTML("beforeend", templateStepRow({ relativeDueDays: 0, priority: "Medium", milestone: last?.querySelector(".template-task-milestone").value || phases[0] || "Planning" }, roles, phases));
+        document.getElementById("template-search").value = "";
+        body.querySelectorAll(".template-step").forEach((row) => { row.hidden = false; });
+        const row = body.lastElementChild; row.scrollIntoView({ block: "center" }); row.querySelector(".template-task-title").focus();
+        refreshCount();
+      }
+      const remove = event.target.closest("[data-remove-step]");
+      if (remove) { remove.closest(".template-step").remove(); refreshCount(); }
+    });
+    document.getElementById("template-search").addEventListener("input", (event) => {
+      const query = event.target.value.trim().toLowerCase();
+      let shown = 0;
+      body.querySelectorAll(".template-step").forEach((row) => {
+        const text = `${row.querySelector(".template-task-title").value} ${row.querySelector(".template-task-description").value} ${row.querySelector(".template-task-milestone").value}`.toLowerCase();
+        row.hidden = Boolean(query) && !text.includes(query); if (!row.hidden) shown += 1;
+      });
+      form.querySelector(".template-empty").hidden = shown > 0;
+    });
   } catch(error) { showToast(error.message,true); }
 }
 async function showReplan() {
@@ -1287,13 +1346,19 @@ document.addEventListener("submit",async(event)=>{
     event.preventDefault();
     const form=event.target;
     const save=form.querySelector('[type="submit"]');
-    const tasks=[...form.querySelectorAll(".template-task-title")].map((field,index)=>({
-      title:field.value,
-      description:form.querySelectorAll(".template-task-description")[index].value,
-      relativeDueDays:form.querySelectorAll(".template-task-days")[index].value,
-      priority:form.querySelectorAll(".template-task-priority")[index].value,
-      milestone:form.querySelectorAll(".template-task-milestone")[index].value
-    }));
+    const tasks=[...form.querySelectorAll(".template-step")].map((row)=>{
+      const days=Math.abs(Number(row.querySelector(".template-task-days").value)||0);
+      return {
+        id:row.dataset.stepId||undefined,
+        title:row.querySelector(".template-task-title").value,
+        description:row.querySelector(".template-task-description").value,
+        relativeDueDays:row.querySelector(".template-task-direction").value==="before"?-days:days,
+        priority:row.querySelector(".template-task-priority").value,
+        milestone:row.querySelector(".template-task-milestone").value,
+        ...(form.dataset.hasRoles?{roleId:row.querySelector(".template-task-role").value}:{})
+      };
+    });
+    if(!tasks.length){ showToast("Keep at least one task in the template.",true); return; }
     save.disabled=true;
     try {
       await api(`/api/templates/${encodeURIComponent(form.dataset.templateId)}`,{method:"PATCH",body:JSON.stringify({
@@ -1301,7 +1366,7 @@ document.addEventListener("submit",async(event)=>{
       })});
       modalRoot.innerHTML="";
       await refresh();
-      showToast("Program template updated.");
+      showToast("Template saved. New programs will use these tasks.");
     } catch(error) { showToast(error.message,true); save.disabled=false; }
   }
 });

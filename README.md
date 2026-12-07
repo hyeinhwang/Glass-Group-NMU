@@ -18,7 +18,7 @@ Contents: [What the app does](#what-the-app-does) · [How the system is built](#
 | **Programs** | Every program, with search, filters, CSV export and the Trash. Each program page has the tabs **Overview, Tasks, Timeline, Team, Activity and Resources**, plus **Add task**, **Adjust dates**, **Export** and **Move to trash**. |
 | **Task details** | Status, owners (one or more), due date, priority, name and description, prerequisites, files and links, and notes. Managers can **Remove from program** (restorable from the Tasks tab). |
 | **Schedule** | Every task deadline on a month/week calendar or a timeline, color-coded by program. |
-| **Templates** | Edit template steps: name, days from program start, priority and planning phase. |
+| **Templates** | Edit a template's tasks: add or remove tasks, and set each one's name, details, how many days before or after the start it's due, priority, planning phase and who does it. Changes apply to programs created afterwards. |
 | **Notifications** | Task assignments and program updates, and messages between teammates (send, reply, see what you sent). |
 | **Airtable data** | Admins only: browse every table in the base (read-only) and check that all needed tables and fields exist. |
 | **Settings** | Change your password. Admins also create accounts, choose roles and turn off access. |
@@ -204,7 +204,7 @@ The tests (`npm test`) run the whole app against a fake Airtable API that behave
 - Email or calendar reminders (notifications appear only inside the app)
 - Password reset. Neither the person nor an admin can reset a forgotten password in the app yet; people can only change a password they know.
 - Asking a teammate to cover your tasks while you're away (managers can reassign tasks)
-- Creating, duplicating or deleting templates in the app (do this in Airtable)
+- Creating, duplicating or deleting whole templates in the app (do this in Airtable)
 - Pages for external partners (the role exists in the code, but new accounts can't be given it)
 - Google sign-in
 
