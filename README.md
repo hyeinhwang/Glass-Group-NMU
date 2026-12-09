@@ -75,18 +75,21 @@ People made the decisions. We reviewed every pull request, tested the app oursel
 
 ## Security status before production
 
-The application has security safeguards, but the student team has **not completed or documented an independent, comprehensive security review**. Do not treat the safeguards below as a production security certification. Before entering real operational or participant data, the sponsor should arrange a qualified review and complete the following:
+The sponsor is interested in deployment, so treat this application as a **production candidate**. The student team has **not completed or documented an independent, comprehensive security review**. The application is not approved for real operational or participant data until the team arranges and documents a qualified review, required findings are fixed and retested, and the sponsor accepts the remaining risks.
 
-- Confirm the Railway service, GitHub repository, Airtable base, Airtable token, and billing are owned by NMU. Limit token access to the copied base and the minimum required scopes.
-- Set `NMU_AUTH_MODE=required`, a unique strong `NMU_SESSION_SECRET`, and a sponsor-controlled initial administrator account. Store secrets only in Railway's protected variables or an approved secrets manager.
-- Check the Airtable base's users, roles, automations, sharing settings, and records. Remove student/demo access and confirm no real personal data is exposed to unintended users.
-- Verify account permissions and data isolation for every role, including direct API access; test account disablement, password change, session expiry, and sign-out.
-- Review backup, restore, monitoring, incident response, and credential-rotation procedures. Airtable remains the system of record; the app does not provide an independent backup.
-- Review the known limitations below and decide whether they are acceptable before production use. In particular, sign-in rate limits and revoked-session tracking are held in server memory and reset on restart, and the app has no password-reset flow.
+The team should select a qualified reviewer and record the reviewer, date, exact commit and deployment configuration examined, scope, exclusions, evidence, findings, fixes, retest results, and remaining-risk decision. The review should cover:
 
-The automated tests exercise application workflows and permissions against a mock Airtable API; they are not a penetration test or independent security review. Record review findings and their resolution in the sponsor handoff document.
+- Authentication and account lifecycle: initial administrator setup, password storage and change, session-cookie flags and expiry, sign-out, account disablement, and sign-in protections.
+- Authorization and data separation: every role's access through both the user interface and direct server requests, including access to another person's tasks, programs, messages, and administrator functions.
+- Airtable and secrets: least-privilege token scopes limited to the sponsor's copied base, base sharing permissions, secrets only in Railway's protected Variables, and no secret in GitHub or browser code.
+- Deployment and operations: HTTPS, sponsor ownership and administrator access, credential rotation, backup and restore, monitoring, and incident response.
+- Findings and go-live decision: severity, evidence, owner, fix, retest result, and explicit decision about whether unresolved findings block launch and who accepts remaining risk.
 
-## Handoff status — December 8, 2026
+The sponsor must own the GitHub repository, Railway service, Airtable base/token, billing, and credentials; use `NMU_AUTH_MODE=required` and a unique strong `NMU_SESSION_SECRET`; and verify the launch configuration. These setup checks do not replace the independent review.
+
+Known limitations requiring explicit review include no password-reset flow, no email or calendar reminders, and sign-in attempt limits and revoked-session tracking held in server memory that reset on restart. Airtable is the system of record; the app does not provide a separate backup. The sponsor must decide on an independent backup/recovery process. Automated tests against the in-memory Airtable mock are useful evidence of expected behavior, but are not a penetration test or independent security review.
+
+## Handoff status — December 9, 2026
 
 ### Done or prepared
 
@@ -100,7 +103,7 @@ The automated tests exercise application workflows and permissions against a moc
 
 - **Hyein — items to close:** Review [HYEIN-HANDOFF.md](./HYEIN-HANDOFF.md), check the handoff docs for application-specific accuracy, and privately provide the available tester accounts/roles. If a separate security review report exists, share its location; do not put credentials or sensitive findings in GitHub.
 - **Joshua and team — handoff materials:** Merge this documentation update, copy the sponsor handoff report into a shared Google Doc, fill in sponsor ownership/acceptance details, and share it with the sponsor. Send the Airtable invite link privately; it grants access and must not go in the public repository.
-- **Team — security:** No independent, comprehensive security review is evidenced in this repository. Arrange and document a qualified review before any production use with real operational or participant data. The safeguards described above and the automated tests do not count as that review.
+- **Team — security:** The sponsor is interested in deployment. Arrange and document a qualified, independent security review, fix and retest required findings, and record a go/no-go and remaining-risk decision before any production use with real operational or participant data. The safeguards described above and the automated tests do not count as that review.
 - **Sponsor — account ownership and launch:** The sponsor still needs to own the GitHub repository, Airtable base/token, Railway service, billing, and secrets; deploy using their own service variables; change the initial administrator password; and verify the core workflows with fictional data before entering real data.
 **This is more than a security item.** The security review, private test access, shared Google Doc completion, and sponsor-owned deployment/verification are separate outstanding handoff steps.
 
