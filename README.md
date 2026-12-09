@@ -7,6 +7,7 @@ A web app for No More Under (NMU) to plan and run swim programs. Staff create a 
 - **Test deployment:** https://glass-group-nmu-production.up.railway.app (deployed by Railway from `main`)
 - **Technical details of the code:** [`NMU Program Management/README.md`](./NMU%20Program%20Management/README.md)
 - **Testing instructions:** [TESTING-INSTRUCTIONS.md](./TESTING-INSTRUCTIONS.md)
+- **Role workflow test evidence:** [ROLE-WORKFLOW-TEST-RESULTS.md](./ROLE-WORKFLOW-TEST-RESULTS.md)
 - **Sponsor handoff report:** [SPONSOR-HANDOFF-DRAFT.md](./SPONSOR-HANDOFF-DRAFT.md) (copy into a shared Google Doc before sending to the sponsor)
 - **Team handoff tasks:** [HYEIN-HANDOFF.md](./HYEIN-HANDOFF.md)
 
@@ -90,7 +91,8 @@ The automated tests exercise application workflows and permissions against a moc
 ### Done or prepared
 
 - The team reports that the Airtable base is cleaned and has been checked for automations; none were found. The sponsor should confirm the copied base still has none.
-- The latest code on `main` is `cbb5a5b` (Hyein's merged template-steps work). The most recent recorded test run on this code passed all 38 tests.
+- The latest code on `main` is `cbb5a5b` (Hyein's merged template-steps work). `npm test` was rerun on December 9, 2026: all 38 tests passed.
+- A local role walkthrough was completed against disposable in-memory demo data. See [ROLE-WORKFLOW-TEST-RESULTS.md](./ROLE-WORKFLOW-TEST-RESULTS.md); it is not a substitute for sponsor/tester walkthroughs on Railway.
 - The team test-site URL and clean Airtable handoff invite have been provided. The Airtable invite is shared privately, not stored in this public repository.
 - Joshua confirmed on December 8, 2026 that the Railway test site uses a separate Airtable testing copy. Testers may save fictional test data there; do not use the clean sponsor handoff base for testing.
 

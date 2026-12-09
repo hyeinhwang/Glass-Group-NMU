@@ -25,7 +25,7 @@ Use the test account for each role that the project team provides:
 
 ## Try a complete workflow
 
-After the project team confirms the testing copy is ready, create a fictional program from a template. Check its generated tasks, assignments, and dates. Update a task, send a message, adjust the program start date, and check the schedule and notifications. When finished, move the test program to **Trash**. Do not permanently delete it unless the project team asks you to; that deletion cannot be undone.
+On the confirmed test site, create a fictional program from a template. Check its generated tasks, assignments, and dates. Update a task, send a message, adjust the program start date, and check the schedule and notifications. When finished, move the test program to **Trash**. Do not permanently delete it unless the project team asks you to; that deletion cannot be undone.
 
 ## Report a problem
 
