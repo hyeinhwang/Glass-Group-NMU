@@ -6,6 +6,9 @@ A web app for No More Under (NMU) to plan and run swim programs. Staff create a 
 
 - **Test deployment:** https://glass-group-nmu-production.up.railway.app (deployed by Railway from `main`)
 - **Technical details of the code:** [`NMU Program Management/README.md`](./NMU%20Program%20Management/README.md)
+- **Testing instructions:** [TESTING-INSTRUCTIONS.md](./TESTING-INSTRUCTIONS.md)
+- **Sponsor handoff report:** [SPONSOR-HANDOFF-DRAFT.md](./SPONSOR-HANDOFF-DRAFT.md) (copy into a shared Google Doc before sending to the sponsor)
+- **Team handoff tasks:** [HYEIN-HANDOFF.md](./HYEIN-HANDOFF.md)
 
 Contents: [What the app does](#what-the-app-does) · [How the system is built](#how-the-system-is-built) · [How we built it with AI](#how-we-built-it-with-ai) · [Deploying on NMU's own accounts](#deploying-on-nmus-own-accounts) · [Environment variables](#environment-variables) · [Run locally](#run-locally) · [Working on the code](#working-on-the-code) · [Current status](#current-status)
 
@@ -46,7 +49,7 @@ Other behaviour:
 | **Back end** | `NMU Program Management/server.js`, a Node.js 22 web server with **no npm dependencies**. It serves the front end, signs people in, checks every permission, plans task dates from templates, and reads and writes Airtable. |
 | **Database** | **Airtable only.** `airtable-store.js` turns Airtable records into programs and tasks; `airtable-client.js` handles the Airtable API (10 records per write, about 5 requests per second, automatic retries). Every table and field name is in `airtable-schema.js`. Nothing is stored on the server's disk. |
 | **Hosting** | Railway runs `npm start` from the repository root and redeploys whenever `main` changes. |
-| **Automations** | The Airtable base has **no Airtable automations**. The app's own automatic behaviour runs inside the server when someone acts: generating tasks from a template, fitting dates to a short lead time, shifting dates when a start date moves, and sending in-app notifications. There are no scheduled jobs and no email. |
+| **Automations** | The team checked the final Airtable base and found no Airtable automations. The sponsor should confirm this remains true in the copied base. The app's own automatic behaviour runs inside the server when someone acts: generating tasks from a template, fitting dates to a short lead time, shifting dates when a start date moves, and sending in-app notifications. There are no scheduled jobs and no email. |
 
 ## How we built it with AI
 
@@ -68,6 +71,36 @@ The first prototype was generated with AI. It kept its own SQLite database and t
 - Explain results to the team in plain language.
 
 People made the decisions. We reviewed every pull request, tested the app ourselves, and decided what to build from the RFP and NMU's feedback.
+
+## Security status before production
+
+The application has security safeguards, but the student team has **not completed or documented an independent, comprehensive security review**. Do not treat the safeguards below as a production security certification. Before entering real operational or participant data, the sponsor should arrange a qualified review and complete the following:
+
+- Confirm the Railway service, GitHub repository, Airtable base, Airtable token, and billing are owned by NMU. Limit token access to the copied base and the minimum required scopes.
+- Set `NMU_AUTH_MODE=required`, a unique strong `NMU_SESSION_SECRET`, and a sponsor-controlled initial administrator account. Store secrets only in Railway's protected variables or an approved secrets manager.
+- Check the Airtable base's users, roles, automations, sharing settings, and records. Remove student/demo access and confirm no real personal data is exposed to unintended users.
+- Verify account permissions and data isolation for every role, including direct API access; test account disablement, password change, session expiry, and sign-out.
+- Review backup, restore, monitoring, incident response, and credential-rotation procedures. Airtable remains the system of record; the app does not provide an independent backup.
+- Review the known limitations below and decide whether they are acceptable before production use. In particular, sign-in rate limits and revoked-session tracking are held in server memory and reset on restart, and the app has no password-reset flow.
+
+The automated tests exercise application workflows and permissions against a mock Airtable API; they are not a penetration test or independent security review. Record review findings and their resolution in the sponsor handoff document.
+
+## Handoff status — December 8, 2026
+
+### Done or prepared
+
+- The team reports that the Airtable base is cleaned and has been checked for automations; none were found. The sponsor should confirm the copied base still has none.
+- The latest code on `main` is `cbb5a5b` (Hyein's merged template-steps work). The most recent recorded test run on this code passed all 38 tests.
+- The team test-site URL and clean Airtable handoff invite have been provided. The Airtable invite is shared privately, not stored in this public repository.
+- Joshua confirmed on December 8, 2026 that the Railway test site uses a separate Airtable testing copy. Testers may save fictional test data there; do not use the clean sponsor handoff base for testing.
+
+### Still to finish before calling the handoff complete
+
+- **Hyein — items to close:** Review [HYEIN-HANDOFF.md](./HYEIN-HANDOFF.md), check the handoff docs for application-specific accuracy, and privately provide the available tester accounts/roles. If a separate security review report exists, share its location; do not put credentials or sensitive findings in GitHub.
+- **Joshua and team — handoff materials:** Merge this documentation update, copy the sponsor handoff report into a shared Google Doc, fill in sponsor ownership/acceptance details, and share it with the sponsor. Send the Airtable invite link privately; it grants access and must not go in the public repository.
+- **Team — security:** No independent, comprehensive security review is evidenced in this repository. Arrange and document a qualified review before any production use with real operational or participant data. The safeguards described above and the automated tests do not count as that review.
+- **Sponsor — account ownership and launch:** The sponsor still needs to own the GitHub repository, Airtable base/token, Railway service, billing, and secrets; deploy using their own service variables; change the initial administrator password; and verify the core workflows with fictional data before entering real data.
+**This is more than a security item.** The security review, private test access, shared Google Doc completion, and sponsor-owned deployment/verification are separate outstanding handoff steps.
 
 ## Deploying on NMU's own accounts
 
@@ -94,7 +127,7 @@ These steps start from nothing and use only NMU's own accounts. Nothing depends 
 
 1. Create (or sign in to) NMU's Railway account and add a payment method if needed.
 2. **New Project → Deploy from GitHub repo** and choose NMU's copy of the repository. Leave **Root Directory** empty.
-3. Open the service's **Variables** and add the required variables listed in [Environment variables](#environment-variables).
+3. Open the service's **Variables** and add the required variables listed in [Environment variables](#environment-variables). In particular, use the Airtable token and base ID from the sponsor's own Airtable account, not the team's test deployment.
 4. **Settings → Networking → Generate Domain** to get a public web address.
 5. Railway builds and starts the app. In **Deployments → View logs**, look for `Using Airtable base app…` with the new base ID.
 
@@ -104,10 +137,12 @@ Sign in (step 5), open **Airtable data**, and click **Check tables and fields**.
 
 ### 5. First sign-in
 
-1. Open the Railway web address and sign in with `NMU_ADMIN_EMAIL` and `NMU_ADMIN_PASSWORD`. On start-up the app creates this administrator in `Users`.
-2. Go to **Settings → Change your password**.
+1. Remove sample/demo people from the sponsor's copied `Users` table before deployment. Open the Railway web address and sign in with the initial `NMU_ADMIN_EMAIL` and `NMU_ADMIN_PASSWORD` set in the service variables. On start-up the app creates this administrator in `Users` if that email is not already present.
+2. The initial administrator should promptly go to **Settings → Change your password** and replace the initial password with a unique one kept in a password manager. The app does not force a first-login password change. Changing `NMU_ADMIN_PASSWORD` in Railway later does not change an existing account's password; change it through **Settings** instead.
 3. In **Settings (Admin settings)**, create an account for each teammate with the role they need (Employee, Program Manager or Administrator), and share each temporary password privately.
 4. In Airtable, link each teammate in `Users` to their job in the `Roles` table. Template steps are assigned by role, so this decides who gets each task when a program is created.
+
+Railway is the hosting provider selected and documented for this handoff. The app is a Node.js server and could potentially be adapted to another host that supports the required Node.js version, persistent environment variables, and public HTTP service, but other providers have not been documented or verified by the team.
 
 ### Updating the app later
 
