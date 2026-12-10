@@ -96,16 +96,18 @@ Known limitations requiring explicit review include no password-reset flow, no e
 - The team reports that the Airtable base is cleaned and has been checked for automations; none were found. The sponsor should confirm the copied base still has none.
 - The latest code on `main` is `cbb5a5b` (Hyein's merged template-steps work). `npm test` was rerun on December 9, 2026: all 38 tests passed.
 - A local role walkthrough was completed against disposable in-memory demo data. See [ROLE-WORKFLOW-TEST-RESULTS.md](./ROLE-WORKFLOW-TEST-RESULTS.md); it is not a substitute for sponsor/tester walkthroughs on Railway.
+- Joshua reports that the sponsor-guide dry run was completed on December 9, 2026.
+- Joshua reports that Administrator, Program Manager, and Employee role walkthroughs passed on the Railway test site on December 9, 2026. External Partner results were not reported; do not mark that role passed unless separately tested.
 - The team test-site URL and clean Airtable handoff invite have been provided. The Airtable invite is shared privately, not stored in this public repository.
 - Joshua confirmed on December 8, 2026 that the Railway test site uses a separate Airtable testing copy. Testers may save fictional test data there; do not use the clean sponsor handoff base for testing.
 
 ### Still to finish before calling the handoff complete
 
-- **Hyein — items to close:** Review [HYEIN-HANDOFF.md](./HYEIN-HANDOFF.md), check the handoff docs for application-specific accuracy, and privately provide the available tester accounts/roles. If a separate security review report exists, share its location; do not put credentials or sensitive findings in GitHub.
+- **Hyein — items to close:** Review [HYEIN-HANDOFF.md](./HYEIN-HANDOFF.md), check the handoff docs for application-specific accuracy, and lead/complete the qualified security review with evidence, fixes, and retesting. Clarify External Partner test status if that role is in scope. Do not put credentials or sensitive findings in GitHub.
 - **Joshua and team — handoff materials:** Merge this documentation update, copy the sponsor handoff report into a shared Google Doc, fill in sponsor ownership/acceptance details, and share it with the sponsor. Send the Airtable invite link privately; it grants access and must not go in the public repository.
-- **Team — security:** The sponsor is interested in deployment. Arrange and document a qualified, independent security review, fix and retest required findings, and record a go/no-go and remaining-risk decision before any production use with real operational or participant data. The safeguards described above and the automated tests do not count as that review.
+- **Hyein and team — security:** Hyein will conduct and document the review if she can provide a qualified, independent assessment; otherwise, help arrange an outside reviewer. The team should fix and retest required findings and record a go/no-go and remaining-risk decision before production use with real operational or participant data. Do not treat automated tests or documented safeguards as the review.
 - **Sponsor — account ownership and launch:** The sponsor still needs to own the GitHub repository, Airtable base/token, Railway service, billing, and secrets; deploy using their own service variables; change the initial administrator password; and verify the core workflows with fictional data before entering real data.
-**This is more than a security item.** The security review, private test access, shared Google Doc completion, and sponsor-owned deployment/verification are separate outstanding handoff steps.
+**Still outstanding:** security review, shared Google Doc completion and sponsor details, and sponsor-owned deployment/verification.
 
 ## Deploying on NMU's own accounts
 

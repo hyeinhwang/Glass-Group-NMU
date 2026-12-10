@@ -11,6 +11,12 @@
 - **Employee — passed.** Selected Casey in the local demo identity selector, opened an assigned task, changed its status to In Progress, and sent a message. Reopened the task and confirmed the status and message persisted in the in-memory demo data.
 - **External Partner — passed for an existing partner account.** Selected Alex in the local demo identity selector, confirmed My Tasks contained only one assigned task in one program, changed that task's status to In Progress, and sent a message. The app does not currently allow creating new External Partner accounts; this checks the existing-record experience only.
 
+## Railway test-site report
+
+**Reported by Joshua on December 9, 2026:** Administrator, Program Manager, and Employee role walkthroughs passed on the Railway test site. Joshua also reported that a dry run of the sponsor guide was successful. The report did not include tester names, individual test steps, or an External Partner result.
+
+These are separate from the local mock walkthrough above. The Railway test site uses a separate Airtable testing copy and should only contain fictional test information. The reported results do not replace the sponsor's own checks after deploying to sponsor-owned accounts.
+
 ## Automated verification
 
 Ran `npm test` with Node.js 22.20.0: **38 tests passed, 0 failed**.
@@ -27,4 +33,4 @@ The automated tests use the in-memory Airtable mock. They validate server/API be
 
 ## Still needed for sponsor acceptance
 
-The sponsor/testers should use the test accounts provided privately to repeat the relevant role scenarios on the confirmed Railway test site with fictional information. Record who tested each role, the date, pass/fail, and any issues. If no External Partner test account is provided, record that role as not manually tested rather than implying it was.
+The sponsor should repeat the relevant role and core-workflow checks after deploying to sponsor-owned accounts, using fictional information. Record who tested each role, the date, pass/fail, and any issues. External Partner was passed in the local mock walkthrough for an existing account, but no Railway test-site result was reported for that role.

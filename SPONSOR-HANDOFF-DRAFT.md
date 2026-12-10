@@ -87,6 +87,8 @@ After adding the required variables, save them. Railway should deploy or restart
 
 ### Step 7: Check the connection and test safely
 
+The project team reports that a sponsor-guide dry run succeeded and that Administrator, Program Manager, and Employee role walkthroughs passed on the Railway test site on December 9, 2026. See [ROLE-WORKFLOW-TEST-RESULTS.md](./ROLE-WORKFLOW-TEST-RESULTS.md). These test-site results do not replace the sponsor's checks below on the sponsor-owned deployment. No Railway External Partner result was reported.
+
 1. Sign in as the sponsor's administrator.
 2. Open **Airtable data** and select **Check tables and fields**. Confirm that no required tables or fields are missing.
 3. If tables or fields are missing, stop and contact the project team or the person's technical support contact. Do not give the running service extra Airtable schema-write access or guess at field names.
