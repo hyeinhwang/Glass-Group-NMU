@@ -13,7 +13,14 @@ export const daysBetween = (from, to) => Math.round((toTime(to) - toTime(from)) 
 export const addDays = (date, days) => fromTime(toTime(date) + days * DAY);
 
 // offsets: days relative to start (negative = before). Returns { dates, compressed, leadDays, neededDays }.
-export function planDueDates(startDate, offsets, today = new Date().toISOString().slice(0, 10)) {
+// "Today" as a calendar date where NMU works, not in UTC: on a server in UTC, the date
+// would turn over at 4 p.m. Pacific. Set NMU_TIME_ZONE to change it.
+export const appTimeZone = () => process.env.NMU_TIME_ZONE || "America/Los_Angeles";
+export function todayIn(timeZone = appTimeZone(), now = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+export function planDueDates(startDate, offsets, today = todayIn()) {
   const earliest = Math.min(0, ...offsets);
   const leadDays = Math.max(0, daysBetween(today, startDate));
   const neededDays = -earliest;

@@ -3,7 +3,7 @@ const state = {
   data: null, projectId: null, projectTab: "overview", projectSearch: "", projectStatus: "all",
   projectFilters: { city: "all", state: "all", programType: "all", host: "all", manager: "all", dateFrom: "", dateTo: "", sort: "date-asc" },
   taskStatusFilter: "all", taskSearch: "", myTaskFilter: "All tasks", taskSort: "due-asc", authRequired: false,
-  calendar: { view: "month", cursor: new Date().toISOString().slice(0, 10), programId: "all" },
+  calendar: { view: "month", cursor: ((d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)(new Date()), programId: "all" },
   scheduleLayout: "calendar", scheduleProgram: "all",
   administratorConfigured: false, administratorError: "", accountUsers: [], schemaCheck: null,
   sync: { pending: 0, lastSavedAt: null, error: null, checkedAt: null, server: null },
@@ -24,7 +24,9 @@ const initials = (name = "") => name.split(/\s+/).map((part) => part[0] || "").s
 const userRole = () => state.data?.currentUser?.role || "employee";
 const isManager = () => ["admin", "program_manager"].includes(userRole());
 const isAdmin = () => userRole() === "admin";
-const today = () => new Date().toISOString().slice(0, 10);
+// Calendar dates in the viewer's own time zone ("today" must not turn over at 4 p.m. Pacific).
+const localDate = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+const today = () => localDate();
 const dayDiff = (date) => Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today()}T00:00:00Z`)) / 86400000);
 const isOverdue = (task) => task.status !== "Completed" && task.dueDate < today();
 const isMine = (task) => (task.assigneeIds || [task.assignedUserId]).includes(state.userId);
@@ -678,8 +680,7 @@ function showTaskForm() {
     (project.projectManagerId===state.userId || members.some((member)=>member.id===state.userId)));
   if (!canManageProject) return;
   const internalUsers = state.data.users.filter((item)=>item.role!=="external_partner");
-  const defaultDate = project.startDate >= new Date().toISOString().slice(0,10)
-    ? project.startDate : new Date().toISOString().slice(0,10);
+  const defaultDate = project.startDate >= today() ? project.startDate : today();
   modalRoot.innerHTML = `<div class="modal-backdrop" data-close-modal><section class="modal" role="dialog" aria-modal="true" aria-labelledby="task-create-title"><header class="modal-head"><div><h2 id="task-create-title">Add a program task</h2><p>Create a task and optionally assign it or add prerequisites.</p></div><button class="modal-close" data-action="close-modal" aria-label="Close dialog">×</button></header><form id="create-task-form" data-project-id="${escapeHtml(project.id)}"><div class="modal-body"><div class="form-grid">
     ${formField("Task name","title","text",{required:true,full:true,placeholder:"What needs to be done?"})}
     ${formField("Description","description","textarea",{full:true,placeholder:"Add instructions or context for the owner."})}
@@ -767,7 +768,7 @@ const roleLabels = { admin: "Admin", program_manager: "Program manager", employe
 const PROGRAM_TYPES = ["Learn to Swim", "Swim Safely Series"];
 // Same rule as the server (plan-dates.js): prep steps that would already be in the
 // past are fitted between today and the start date instead of showing as overdue.
-function planDueDates(startDate, offsets, today = new Date().toISOString().slice(0, 10)) {
+function planDueDates(startDate, offsets, today = localDate()) {
   const between = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
   const plus = (date, days) => new Date(Date.parse(`${date}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
   const neededDays = -Math.min(0, ...offsets);
@@ -791,7 +792,7 @@ function showProjectForm() {
   const people = state.data.users.filter((item)=>item.role!=="external_partner");
   const everyone = state.data.users;
   const start = new Date(); start.setDate(start.getDate()+60);
-  const startValue = start.toISOString().slice(0,10);
+  const startValue = localDate(start);
   const deliveryTypes = [["Community","Community"],["School","School"],["One-Time Clinic","One-time clinic"]];
   const sites = state.data.sites || [];
   const regions = state.data.regions || [];
@@ -900,7 +901,7 @@ function showProjectForm() {
 function addDate(date, offset) {
   const result = new Date(`${date}T12:00:00`);
   result.setDate(result.getDate()+offset);
-  return result.toISOString().slice(0,10);
+  return localDate(result);
 }
 function templateTaskPreview(templateId) {
   const template = state.data.templates.find((item)=>item.id===templateId);
@@ -1579,7 +1580,7 @@ function exportProgramCsv() {
   ].filter(([, value]) => value !== undefined && value !== null && value !== "");
   const sorted = tasks.slice().sort((a, b) => (a.dueDate || "").localeCompare(b.dueDate || ""));
   const slug = String(project.name || "program").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "program";
-  downloadCsv(`nmu-${slug}-${new Date().toISOString().slice(0, 10)}.csv`, [
+  downloadCsv(`nmu-${slug}-${today()}.csv`, [
     ...details, [],
     ["Task", "Planning phase", "Owners", "Due date", "Priority", "Status", "Completed date"],
     ...sorted.map((t) => [t.title, t.milestone, t.assigneeName || "", t.dueDate, t.priority, t.isBlocked ? "Blocked" : t.status, (t.completedAt || "").slice(0, 10)])
@@ -1588,9 +1589,9 @@ function exportProgramCsv() {
 }
 function exportCsv(kind) {
   const projects = filteredProjects();
-  const today = new Date().toISOString().slice(0, 10);
+  const stamp = today();
   if (kind === "programs") {
-    downloadCsv(`nmu-programs-${today}.csv`, [
+    downloadCsv(`nmu-programs-${stamp}.csv`, [
       ["Program", "Program type", "Delivery type", "City", "State", "Host organization", "Start date", "End date", "Status", "Project manager", "Progress %", "Tasks", "Completed tasks"],
       ...projects.map((p) => [p.name, p.programType, p.deliveryType, p.city || locationParts(p.location).city, p.state || locationParts(p.location).state, p.hostOrganization, p.startDate, p.endDate, p.status, p.projectManagerName, p.progress, p.taskCount, p.completedCount])
     ]);
@@ -1600,7 +1601,7 @@ function exportCsv(kind) {
   const ids = new Set(projects.map((p) => p.id));
   const tasks = state.data.tasks.filter((task) => ids.has(task.projectId))
     .sort((a, b) => (a.projectName || "").localeCompare(b.projectName || "") || a.dueDate.localeCompare(b.dueDate));
-  downloadCsv(`nmu-tasks-${today}.csv`, [
+  downloadCsv(`nmu-tasks-${stamp}.csv`, [
     ["Program", "Task", "Planning phase", "Owners", "Due date", "Priority", "Status", "Completed date"],
     ...tasks.map((t) => [t.projectName, t.title, t.milestone, t.assigneeName || "", t.dueDate, t.priority, t.isBlocked ? "Blocked" : t.status, (t.completedAt || "").slice(0, 10)])
   ]);

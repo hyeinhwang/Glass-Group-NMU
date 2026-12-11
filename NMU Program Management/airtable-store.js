@@ -1,6 +1,7 @@
 // Data access for the app. Airtable is the only data store: this module reads the
 // tables into plain objects shaped like the rows the server works with, and writes
 // every change straight back to Airtable through airtable-client.js.
+import { todayIn, appTimeZone } from "./plan-dates.js";
 import {
   T, F, WORK_READ_ONLY, WORK_WRITABLE, WORK_CREATE_ONLY, RIGHTS, COMPUTED_TYPES, COMPUTED_OK, compareSchema
 } from "./airtable-schema.js";
@@ -205,7 +206,8 @@ export function createAirtableStore({ client, cacheMs = 15_000, schemaCacheMs = 
   const update = (table, records) => write("update", table, records);
   const destroy = (table, ids) => write("delete", table, ids);
   async function dateFor(table, field, isoTimestamp) {
-    return (await liveField(table, field))?.type === "dateTime" ? isoTimestamp : isoTimestamp.slice(0, 10);
+    // A date-only field gets the calendar date in NMU's time zone, not in UTC.
+    return (await liveField(table, field))?.type === "dateTime" ? isoTimestamp : todayIn(appTimeZone(), new Date(isoTimestamp));
   }
 
   // ------------------------------------------------------------ reading
