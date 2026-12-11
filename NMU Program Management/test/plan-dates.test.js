@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { planDueDates } from "../plan-dates.js";
+import { todayIn, planDueDates } from "../plan-dates.js";
 
 test("keeps template dates when there is enough lead time", () => {
   const plan = planDueDates("2027-03-01", [-30, -7, 0, 10], "2026-11-27");
@@ -23,4 +23,12 @@ test("compresses pre-start steps into the remaining lead time; nothing is overdu
 test("a program starting today puts all prep steps on today", () => {
   const plan = planDueDates("2026-11-27", [-10, -1, 5], "2026-11-27");
   assert.deepEqual(plan.dates, ["2026-11-27", "2026-11-27", "2026-12-02"]);
+});
+
+test("today is the calendar date in NMU's time zone, not UTC", () => {
+  // 5:30 p.m. Pacific on Dec 1 is already Dec 2 in UTC.
+  const evening = new Date("2026-12-02T01:30:00Z");
+  assert.equal(todayIn("America/Los_Angeles", evening), "2026-12-01");
+  assert.equal(todayIn("UTC", evening), "2026-12-02");
+  assert.equal(todayIn("Asia/Seoul", evening), "2026-12-02");
 });

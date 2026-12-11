@@ -1,6 +1,7 @@
 // Program creation (team, template dates), and the program trash.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { todayIn, addDays } from "../plan-dates.js";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
@@ -11,8 +12,9 @@ import { demoRows } from "../seed-data.js";
 import { NMU_BASE_2026_11_18 } from "./fixtures/nmu-base.js";
 
 const projectRoot = fileURLToPath(new URL("../", import.meta.url));
-const today = new Date().toISOString().slice(0, 10);
-const inDays = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+// "Today" as the server sees it: the calendar date in NMU's time zone.
+const today = todayIn();
+const inDays = (days) => addDays(today, days);
 
 async function startApp(base) {
   const apiRoot = await base.start();

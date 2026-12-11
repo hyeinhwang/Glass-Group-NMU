@@ -273,8 +273,22 @@ const integrationStatus = () => {
   };
 };
 
+// Sent with every response (OWASP A02). The page loads only its own script; styles and
+// fonts may also come from Google Fonts; nothing may frame the app.
+const SECURITY_HEADERS = {
+  "content-security-policy": [
+    "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com", "img-src 'self' data: https:", "connect-src 'self'",
+    "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"
+  ].join("; "),
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "referrer-policy": "same-origin",
+  "permissions-policy": "camera=(), microphone=(), geolocation=()",
+  "strict-transport-security": "max-age=31536000"
+};
 function send(response, status, body, contentType = "application/json; charset=utf-8") {
-  response.writeHead(status, { "content-type": contentType, "access-control-allow-origin": "same-origin" });
+  response.writeHead(status, { ...SECURITY_HEADERS, "content-type": contentType, "access-control-allow-origin": "same-origin" });
   response.end(contentType.startsWith("application/json") ? JSON.stringify(body) : body);
 }
 function readBody(request) {
@@ -981,7 +995,12 @@ const server = createServer(async (request, response) => {
     const status = error.name === "AirtableError" ? (error.status === 401 || error.status === 403 ? 502 : error.status >= 500 || error.status === 429 ? 503 : 502)
       : error.status || 500;
     if (status >= 500) console.error(error);
-    if (!response.headersSent) send(response, status, { error: error.name === "AirtableError" ? `Airtable request failed: ${error.message}` : error.message || "Unexpected server error." });
+    // Details stay in the server log (OWASP A10). Errors the app raises on purpose (a 4xx,
+    // or a missing Airtable table/field an admin must add) keep their message.
+    const message = error.name === "AirtableError"
+      ? "Airtable didn't respond as expected. Please try again; if it keeps happening, an administrator can check the server logs."
+      : error.status ? error.message : "Something went wrong on the server. Please try again.";
+    if (!response.headersSent) send(response, status, { error: message });
     else response.end();
   }
 });

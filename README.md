@@ -6,6 +6,9 @@ A web app for No More Under (NMU) to plan and run swim programs. Staff create a 
 
 - **Test deployment:** https://glass-group-nmu-production.up.railway.app (deployed by Railway from `main`)
 - **Technical details of the code:** [`NMU Program Management/README.md`](./NMU%20Program%20Management/README.md)
+- **Testing instructions:** [TESTING-INSTRUCTIONS.md](./TESTING-INSTRUCTIONS.md)
+- **Role workflow test evidence:** [ROLE-WORKFLOW-TEST-RESULTS.md](./ROLE-WORKFLOW-TEST-RESULTS.md)
+- **Sponsor handoff report:** [SPONSOR-HANDOFF-DRAFT.md](./SPONSOR-HANDOFF-DRAFT.md) (the same content is shared with the sponsor as a Google Doc)
 
 Contents: [What the app does](#what-the-app-does) · [How the system is built](#how-the-system-is-built) · [How we built it with AI](#how-we-built-it-with-ai) · [Deploying on NMU's own accounts](#deploying-on-nmus-own-accounts) · [Environment variables](#environment-variables) · [Run locally](#run-locally) · [Working on the code](#working-on-the-code) · [Current status](#current-status)
 
@@ -46,7 +49,7 @@ Other behaviour:
 | **Back end** | `NMU Program Management/server.js`, a Node.js 22 web server with **no npm dependencies**. It serves the front end, signs people in, checks every permission, plans task dates from templates, and reads and writes Airtable. |
 | **Database** | **Airtable only.** `airtable-store.js` turns Airtable records into programs and tasks; `airtable-client.js` handles the Airtable API (10 records per write, about 5 requests per second, automatic retries). Every table and field name is in `airtable-schema.js`. Nothing is stored on the server's disk. |
 | **Hosting** | Railway runs `npm start` from the repository root and redeploys whenever `main` changes. |
-| **Automations** | The Airtable base has **no Airtable automations**. The app's own automatic behaviour runs inside the server when someone acts: generating tasks from a template, fitting dates to a short lead time, shifting dates when a start date moves, and sending in-app notifications. There are no scheduled jobs and no email. |
+| **Automations** | The team checked the final Airtable base and found no Airtable automations. The sponsor should confirm this remains true in the copied base. The app's own automatic behaviour runs inside the server when someone acts: generating tasks from a template, fitting dates to a short lead time, shifting dates when a start date moves, and sending in-app notifications. There are no scheduled jobs and no email. |
 
 ## How we built it with AI
 
@@ -69,6 +72,19 @@ The first prototype was generated with AI. It kept its own SQLite database and t
 
 People made the decisions. We reviewed every pull request, tested the app ourselves, and decided what to build from the RFP and NMU's feedback.
 
+## Security review
+
+The student team reviewed the app against the [OWASP Top 10 (2025)](https://top10.owasp.org/2025/0x01_2025-About_OWASP/). The full table (what the app does for each category, how we checked it, and what is still open) is in the [sponsor handoff report](./SPONSOR-HANDOFF-DRAFT.md#how-we-reviewed-security). In short:
+
+- **Access control (A01):** every `/api/` request needs a signed session, and the server checks the person's role and program membership on every action. Tests try each restricted action as each role.
+- **Configuration (A02):** sign-in is required in production; secrets live only in environment variables; every response sends Content-Security-Policy, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` and HSTS headers.
+- **Supply chain (A03):** no npm dependencies; the page loads only its own script.
+- **Cryptography and sign-in (A04, A07):** salted scrypt password hashes, HMAC-SHA256 signed sessions that expire after 7 days, 15-minute lockout after 8 failed sign-ins.
+- **Injection (A05):** all user text is HTML-escaped; links must be `http(s)`; user input never goes into Airtable formulas.
+- **Errors (A10):** unexpected and Airtable errors return a generic message; details go only to the server log.
+
+This is a student review, not a professional penetration test. Open items: no multi-factor sign-in or password reset, failed sign-ins aren't logged or alerted on, and the sign-in lockout resets when the server restarts. Before real data goes in, NMU should complete the go-live checklist in the sponsor handoff report.
+
 ## Deploying on NMU's own accounts
 
 These steps start from nothing and use only NMU's own accounts. Nothing depends on a student's account.
@@ -81,20 +97,24 @@ These steps start from nothing and use only NMU's own accounts. Nothing depends 
 
 ### 2. Copy the Airtable base to NMU's Airtable
 
-1. Open the shared base link the team provided and choose **Copy base** into NMU's workspace. This copies the tables, fields and template data; it contains no real staff data.
+1. Open the shared base link the team provided and choose **Copy base** into NMU's workspace. This copies the tables and fields the app needs. Its records are NMU's **sample data**, not real operating data, and it contains no real staff.
 2. Note the new base's ID: it is the part of the base's URL that starts with `app`.
 3. Create a personal access token at https://airtable.com/create/tokens:
    - Scopes: `data.records:read`, `data.records:write`, `schema.bases:read`.
    - Access: only the new base.
    - Copy the token once; Airtable won't show it again. Keep it in a password manager.
    - Create it from an account that will stay at NMU (not a personal or student account).
-4. Remove the sample people from the `Users` table and add real staff through the app instead (step 5).
+4. Replace the sample data with NMU's real data before staff rely on the app:
+   - **Templates:** in `Template List` and `Steps`, enter NMU's real steps for each of the four templates (YMCA and non-YMCA, Learn to Swim and Swim Safely Series): name, description, days before or after the start, role, priority and planning phase. Steps can also be added and edited in the app on the **Templates** page.
+   - **Roles:** check that `Roles` lists NMU's real job roles.
+   - **Places and instructors:** replace the sample `Region`, `Site` and `Instructors` records with NMU's own.
+   - **People:** delete the sample people in `Users` and add real staff through the app instead (step 5).
 
 ### 3. Deploy on Railway
 
 1. Create (or sign in to) NMU's Railway account and add a payment method if needed.
 2. **New Project → Deploy from GitHub repo** and choose NMU's copy of the repository. Leave **Root Directory** empty.
-3. Open the service's **Variables** and add the required variables listed in [Environment variables](#environment-variables).
+3. Open the service's **Variables** and add the required variables listed in [Environment variables](#environment-variables). In particular, use the Airtable token and base ID from the sponsor's own Airtable account, not the team's test deployment.
 4. **Settings → Networking → Generate Domain** to get a public web address.
 5. Railway builds and starts the app. In **Deployments → View logs**, look for `Using Airtable base app…` with the new base ID.
 
@@ -104,10 +124,12 @@ Sign in (step 5), open **Airtable data**, and click **Check tables and fields**.
 
 ### 5. First sign-in
 
-1. Open the Railway web address and sign in with `NMU_ADMIN_EMAIL` and `NMU_ADMIN_PASSWORD`. On start-up the app creates this administrator in `Users`.
-2. Go to **Settings → Change your password**.
+1. Remove sample/demo people from the sponsor's copied `Users` table before deployment. Open the Railway web address and sign in with the initial `NMU_ADMIN_EMAIL` and `NMU_ADMIN_PASSWORD` set in the service variables. On start-up the app creates this administrator in `Users` if that email is not already present.
+2. The initial administrator should promptly go to **Settings → Change your password** and replace the initial password with a unique one kept in a password manager. The app does not force a first-login password change. Changing `NMU_ADMIN_PASSWORD` in Railway later does not change an existing account's password; change it through **Settings** instead.
 3. In **Settings (Admin settings)**, create an account for each teammate with the role they need (Employee, Program Manager or Administrator), and share each temporary password privately.
 4. In Airtable, link each teammate in `Users` to their job in the `Roles` table. Template steps are assigned by role, so this decides who gets each task when a program is created.
+
+Railway is the hosting provider selected and documented for this handoff. The app is a Node.js server and could potentially be adapted to another host that supports the required Node.js version, persistent environment variables, and public HTTP service, but other providers have not been documented or verified by the team.
 
 ### Updating the app later
 
@@ -140,6 +162,7 @@ Set these in Railway → Variables (or in `NMU Program Management/.env` for loca
 | `NMU_ADMIN_NAME` | No | Display name for the first administrator. |
 | `NODE_ENV` | No | `production` also turns on required sign-in. |
 | `PORT` | No | Set by Railway automatically. Locally it defaults to 3000. |
+| `NMU_TIME_ZONE` | No | Time zone that decides "today" for due dates and completion dates. Default `America/Los_Angeles`. |
 | `NMU_AIRTABLE_CACHE_MS` | No | How long a table is reused before it's re-read. Default 15000 (15 seconds). |
 | `NMU_AIRTABLE_MIN_INTERVAL_MS` | No | Minimum gap between Airtable requests. Default 210 (stays under Airtable's 5 requests per second). |
 
@@ -209,8 +232,7 @@ The tests (`npm test`) run the whole app against a fake Airtable API that behave
 - Google sign-in
 
 **Known limitations**
-- Only the Learn to Swim (non-YMCA) template has steps in the shared base. Other templates create no tasks until their steps are added in Airtable.
-- "Today" is calculated in UTC, so after 4 p.m. Pacific time, due-today and overdue labels can be one day early.
+- The shared base holds NMU's sample data, not real operating data. NMU needs to enter its real template steps, roles, sites, regions and instructors before creating real programs. A template with no steps creates no tasks.
 - Sign-in attempt limits and sign-out records are kept in the server's memory and reset when the server restarts.
 
 **Safeguards**

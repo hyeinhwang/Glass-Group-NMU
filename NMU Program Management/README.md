@@ -98,7 +98,7 @@ Set these service variables:
 
 No volume is needed: the app keeps no data on disk.
 
-Passwords are stored only as scrypt hashes. Sessions are signed HttpOnly, SameSite=Strict, Secure cookies that last 7 days; changing a password or disabling a user ends their sessions. Writes are origin-checked, sign-in is rate limited, and every permission is checked on the server. This is an MVP authentication layer, not a formal security assessment.
+Passwords are stored only as scrypt hashes. Sessions are signed HttpOnly, SameSite=Strict, Secure cookies that last 7 days; changing a password or disabling a user ends their sessions. Writes are origin-checked, sign-in is rate limited, and every permission is checked on the server. Every response also sends security headers (Content-Security-Policy, X-Frame-Options, nosniff, HSTS), and unexpected errors return a generic message. The OWASP Top 10 review is summarized in the root README; it is a student review, not a professional penetration test.
 
 ## Code layout
 
