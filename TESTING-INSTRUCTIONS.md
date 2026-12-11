@@ -1,32 +1,42 @@
-# NMU Program Operations — Testing Guide
+# NMU Program Operations — Testing Instructions
 
-Welcome. These instructions explain how to try the NMU Program Operations system and check what each account type can do.
+**Test site:** https://glass-group-nmu-production.up.railway.app
+**Code (GitHub):** https://github.com/jokingkingsley/Glass-Group-NMU
 
-**Team test site:** [Open NMU Program Operations](https://glass-group-nmu-production.up.railway.app)
+The test site uses a separate Airtable **testing copy** with fictional data only. Feel free to create and change things. Please enter no real names, families or partner details.
 
-**Project code:** [jokingkingsley/Glass-Group-NMU](https://github.com/jokingkingsley/Glass-Group-NMU)
+## Test accounts
 
-## Before testing
+Sign in on the test site with the account for the role you want to test. Please don't change these passwords; other testers share them.
 
-The project team will provide your test account details separately. Do not share passwords or add them to this document. The test administrator account may be shared by the team and other testers: **do not change its password unless the project team specifically asks you to**. For a sponsor-owned deployment, the sponsor's first administrator signs in with the initial email and password configured in Railway, then changes that password in **Settings → Change your password**. The app does not force this change, and changing the Railway password variable later does not change an existing account's password.
+| Role | Email | Password |
+| --- | --- | --- |
+| Administrator | *(given in the submitted one-pager)* | *(given in the submitted one-pager)* |
+| Program Manager | *(given in the submitted one-pager)* | *(given in the submitted one-pager)* |
+| Employee | *(given in the submitted one-pager)* | *(given in the submitted one-pager)* |
 
-Use fictional information only. Do not enter real participant, family, instructor, or partner information.
+Passwords for these test-only accounts are kept out of this public repository.
 
-The project team has confirmed that this test site uses a separate Airtable testing copy. You may save fictional test data on this site. Do not use the sponsor’s original base or the clean handoff base for testing. If an action reports an error, check whether it succeeded before trying again.
+## What to try with each role
 
-## What to check
+**Program Manager — the main workflow (about 5 minutes)**
+1. **Programs → Create program.** Choose the *NonYMCA · Learn to Swim* template, a start date about 3 weeks away, and an Employee as a team member.
+2. Open the new program. On **Tasks** and **Timeline**, check that tasks were created with owners and due dates, and none starts out overdue.
+3. Open a task, set it to **Completed**, and watch the program's progress go up.
+4. Open **Templates**, edit a template: add a task and remove one, then save. Existing programs keep their tasks.
+5. Back on the program, **Move to trash**, then restore it from **Programs → Trash**.
+6. Check that **Airtable data** and the admin parts of **Settings** aren't shown.
 
-Use the test account for each role that the project team provides:
+**Employee**
+1. Open **My tasks** and update one of your tasks (status, note).
+2. **Notifications → New message:** send a message to the Program Manager.
+3. Check that you can't edit a task that isn't yours, that **Templates** can be viewed but not edited, and that **Airtable data** and admin settings aren't available.
 
-- **Administrator:** Check Overview and Programs. Open **Airtable data** and confirm the tables can be viewed but not changed. In **Settings**, check the account and Airtable connection controls. Open a program and review its Overview, Tasks, Timeline, Team, Activity, and Resources tabs.
-- **Program Manager:** Open Templates. Add a task to a template or change a task’s timing, priority, planning phase, or role, then save. Confirm the template shows the change and existing programs keep their original tasks. Confirm Airtable data and administrator account controls are not available.
-- **Employee:** Open **My tasks**. Update an assigned task and add a fictional comment or message. Confirm you cannot edit a task that is not assigned to you or access administrator controls.
-- **External Partner:** Use this role only if the team provides a test account. Confirm it can access its assigned tasks but not unassigned work or other programs. If no account is provided, this role has not been tested; new partner accounts cannot currently be created in the app.
+**Administrator**
+1. **Settings (Admin settings):** create a fictional teammate account, then turn its access off.
+2. **Airtable data:** browse the tables (read-only) and click **Check tables and fields**; nothing should be missing.
+3. Open any program; admins can see and manage every program.
 
-## Try a complete workflow
+## Reporting a problem
 
-On the confirmed test site, create a fictional program from a template. Check its generated tasks, assignments, and dates. Update a task, send a message, adjust the program start date, and check the schedule and notifications. When finished, move the test program to **Trash**. Do not permanently delete it unless the project team asks you to; that deletion cannot be undone.
-
-## Report a problem
-
-Send the project team the account type you used, the steps you took, what you expected, what happened, and a screenshot with personal information removed. Do not test on the sponsor’s original Airtable base.
+Send the team the role you used, what you did, what you expected, and what happened (a screenshot helps).

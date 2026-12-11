@@ -8,8 +8,7 @@ A web app for No More Under (NMU) to plan and run swim programs. Staff create a 
 - **Technical details of the code:** [`NMU Program Management/README.md`](./NMU%20Program%20Management/README.md)
 - **Testing instructions:** [TESTING-INSTRUCTIONS.md](./TESTING-INSTRUCTIONS.md)
 - **Role workflow test evidence:** [ROLE-WORKFLOW-TEST-RESULTS.md](./ROLE-WORKFLOW-TEST-RESULTS.md)
-- **Sponsor handoff report:** [SPONSOR-HANDOFF-DRAFT.md](./SPONSOR-HANDOFF-DRAFT.md) (copy into a shared Google Doc before sending to the sponsor)
-- **Team handoff tasks:** [HYEIN-HANDOFF.md](./HYEIN-HANDOFF.md)
+- **Sponsor handoff report:** [SPONSOR-HANDOFF-DRAFT.md](./SPONSOR-HANDOFF-DRAFT.md) (the same content is shared with the sponsor as a Google Doc)
 
 Contents: [What the app does](#what-the-app-does) · [How the system is built](#how-the-system-is-built) · [How we built it with AI](#how-we-built-it-with-ai) · [Deploying on NMU's own accounts](#deploying-on-nmus-own-accounts) · [Environment variables](#environment-variables) · [Run locally](#run-locally) · [Working on the code](#working-on-the-code) · [Current status](#current-status)
 
@@ -73,41 +72,18 @@ The first prototype was generated with AI. It kept its own SQLite database and t
 
 People made the decisions. We reviewed every pull request, tested the app ourselves, and decided what to build from the RFP and NMU's feedback.
 
-## Security status before production
+## Security review
 
-The sponsor is interested in deployment, so treat this application as a **production candidate**. The student team has **not completed or documented an independent, comprehensive security review**. The application is not approved for real operational or participant data until the team arranges and documents a qualified review, required findings are fixed and retested, and the sponsor accepts the remaining risks.
+The student team reviewed the app against the [OWASP Top 10 (2025)](https://top10.owasp.org/2025/0x01_2025-About_OWASP/). The full table (what the app does for each category, how we checked it, and what is still open) is in the [sponsor handoff report](./SPONSOR-HANDOFF-DRAFT.md#how-we-reviewed-security). In short:
 
-The team should select a qualified reviewer and record the reviewer, date, exact commit and deployment configuration examined, scope, exclusions, evidence, findings, fixes, retest results, and remaining-risk decision. The review should cover:
+- **Access control (A01):** every `/api/` request needs a signed session, and the server checks the person's role and program membership on every action. Tests try each restricted action as each role.
+- **Configuration (A02):** sign-in is required in production; secrets live only in environment variables; every response sends Content-Security-Policy, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` and HSTS headers.
+- **Supply chain (A03):** no npm dependencies; the page loads only its own script.
+- **Cryptography and sign-in (A04, A07):** salted scrypt password hashes, HMAC-SHA256 signed sessions that expire after 7 days, 15-minute lockout after 8 failed sign-ins.
+- **Injection (A05):** all user text is HTML-escaped; links must be `http(s)`; user input never goes into Airtable formulas.
+- **Errors (A10):** unexpected and Airtable errors return a generic message; details go only to the server log.
 
-- Authentication and account lifecycle: initial administrator setup, password storage and change, session-cookie flags and expiry, sign-out, account disablement, and sign-in protections.
-- Authorization and data separation: every role's access through both the user interface and direct server requests, including access to another person's tasks, programs, messages, and administrator functions.
-- Airtable and secrets: least-privilege token scopes limited to the sponsor's copied base, base sharing permissions, secrets only in Railway's protected Variables, and no secret in GitHub or browser code.
-- Deployment and operations: HTTPS, sponsor ownership and administrator access, credential rotation, backup and restore, monitoring, and incident response.
-- Findings and go-live decision: severity, evidence, owner, fix, retest result, and explicit decision about whether unresolved findings block launch and who accepts remaining risk.
-
-The sponsor must own the GitHub repository, Railway service, Airtable base/token, billing, and credentials; use `NMU_AUTH_MODE=required` and a unique strong `NMU_SESSION_SECRET`; and verify the launch configuration. These setup checks do not replace the independent review.
-
-Known limitations requiring explicit review include no password-reset flow, no email or calendar reminders, and sign-in attempt limits and revoked-session tracking held in server memory that reset on restart. Airtable is the system of record; the app does not provide a separate backup. The sponsor must decide on an independent backup/recovery process. Automated tests against the in-memory Airtable mock are useful evidence of expected behavior, but are not a penetration test or independent security review.
-
-## Handoff status — December 9, 2026
-
-### Done or prepared
-
-- The team reports that the Airtable base is cleaned and has been checked for automations; none were found. The sponsor should confirm the copied base still has none.
-- The latest code on `main` is `cbb5a5b` (Hyein's merged template-steps work). `npm test` was rerun on December 9, 2026: all 38 tests passed.
-- A local role walkthrough was completed against disposable in-memory demo data. See [ROLE-WORKFLOW-TEST-RESULTS.md](./ROLE-WORKFLOW-TEST-RESULTS.md); it is not a substitute for sponsor/tester walkthroughs on Railway.
-- Joshua reports that the sponsor-guide dry run was completed on December 9, 2026.
-- Joshua reports that Administrator, Program Manager, and Employee role walkthroughs passed on the Railway test site on December 9, 2026. External Partner results were not reported; do not mark that role passed unless separately tested.
-- The team test-site URL and clean Airtable handoff invite have been provided. The Airtable invite is shared privately, not stored in this public repository.
-- Joshua confirmed on December 8, 2026 that the Railway test site uses a separate Airtable testing copy. Testers may save fictional test data there; do not use the clean sponsor handoff base for testing.
-
-### Still to finish before calling the handoff complete
-
-- **Hyein — items to close:** Review [HYEIN-HANDOFF.md](./HYEIN-HANDOFF.md), check the handoff docs for application-specific accuracy, and lead/complete the qualified security review with evidence, fixes, and retesting. Clarify External Partner test status if that role is in scope. Do not put credentials or sensitive findings in GitHub.
-- **Joshua and team — handoff materials:** Merge this documentation update, copy the sponsor handoff report into a shared Google Doc, fill in sponsor ownership/acceptance details, and share it with the sponsor. Send the Airtable invite link privately; it grants access and must not go in the public repository.
-- **Hyein and team — security:** Hyein will conduct and document the review if she can provide a qualified, independent assessment; otherwise, help arrange an outside reviewer. The team should fix and retest required findings and record a go/no-go and remaining-risk decision before production use with real operational or participant data. Do not treat automated tests or documented safeguards as the review.
-- **Sponsor — account ownership and launch:** The sponsor still needs to own the GitHub repository, Airtable base/token, Railway service, billing, and secrets; deploy using their own service variables; change the initial administrator password; and verify the core workflows with fictional data before entering real data.
-**Still outstanding:** security review, shared Google Doc completion and sponsor details, and sponsor-owned deployment/verification.
+This is a student review, not a professional penetration test. Open items: no multi-factor sign-in or password reset, failed sign-ins aren't logged or alerted on, and the sign-in lockout resets when the server restarts. Before real data goes in, NMU should complete the go-live checklist in the sponsor handoff report.
 
 ## Deploying on NMU's own accounts
 
@@ -121,14 +97,18 @@ These steps start from nothing and use only NMU's own accounts. Nothing depends 
 
 ### 2. Copy the Airtable base to NMU's Airtable
 
-1. Open the shared base link the team provided and choose **Copy base** into NMU's workspace. This copies the tables, fields and template data; it contains no real staff data.
+1. Open the shared base link the team provided and choose **Copy base** into NMU's workspace. This copies the tables and fields the app needs. Its records are NMU's **sample data**, not real operating data, and it contains no real staff.
 2. Note the new base's ID: it is the part of the base's URL that starts with `app`.
 3. Create a personal access token at https://airtable.com/create/tokens:
    - Scopes: `data.records:read`, `data.records:write`, `schema.bases:read`.
    - Access: only the new base.
    - Copy the token once; Airtable won't show it again. Keep it in a password manager.
    - Create it from an account that will stay at NMU (not a personal or student account).
-4. Remove the sample people from the `Users` table and add real staff through the app instead (step 5).
+4. Replace the sample data with NMU's real data before staff rely on the app:
+   - **Templates:** in `Template List` and `Steps`, enter NMU's real steps for each of the four templates (YMCA and non-YMCA, Learn to Swim and Swim Safely Series): name, description, days before or after the start, role, priority and planning phase. Steps can also be added and edited in the app on the **Templates** page.
+   - **Roles:** check that `Roles` lists NMU's real job roles.
+   - **Places and instructors:** replace the sample `Region`, `Site` and `Instructors` records with NMU's own.
+   - **People:** delete the sample people in `Users` and add real staff through the app instead (step 5).
 
 ### 3. Deploy on Railway
 
@@ -182,6 +162,7 @@ Set these in Railway → Variables (or in `NMU Program Management/.env` for loca
 | `NMU_ADMIN_NAME` | No | Display name for the first administrator. |
 | `NODE_ENV` | No | `production` also turns on required sign-in. |
 | `PORT` | No | Set by Railway automatically. Locally it defaults to 3000. |
+| `NMU_TIME_ZONE` | No | Time zone that decides "today" for due dates and completion dates. Default `America/Los_Angeles`. |
 | `NMU_AIRTABLE_CACHE_MS` | No | How long a table is reused before it's re-read. Default 15000 (15 seconds). |
 | `NMU_AIRTABLE_MIN_INTERVAL_MS` | No | Minimum gap between Airtable requests. Default 210 (stays under Airtable's 5 requests per second). |
 
@@ -251,8 +232,7 @@ The tests (`npm test`) run the whole app against a fake Airtable API that behave
 - Google sign-in
 
 **Known limitations**
-- Only the Learn to Swim (non-YMCA) template has steps in the shared base. Other templates create no tasks until their steps are added in Airtable.
-- "Today" is calculated in UTC, so after 4 p.m. Pacific time, due-today and overdue labels can be one day early.
+- The shared base holds NMU's sample data, not real operating data. NMU needs to enter its real template steps, roles, sites, regions and instructors before creating real programs. A template with no steps creates no tasks.
 - Sign-in attempt limits and sign-out records are kept in the server's memory and reset when the server restarts.
 
 **Safeguards**
