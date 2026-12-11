@@ -11,7 +11,7 @@ Sign in on the test site with the account for the role you want to test. Please 
 
 | Role | Email | Password |
 | --- | --- | --- |
-| Administrator | *(test@nmu.org)* | *(given in the submitted one-pager)* |
+| Administrator | *(test@nmu.org)* | *(testtesttest)* |
 | Program Manager | *(pmtest@num.org)* | *(pmtesttesttest)* |
 | Employee | *(emtest@nmu.org)* | *(emtesttesttest)* |
 
