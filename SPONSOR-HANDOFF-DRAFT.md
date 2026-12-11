@@ -1,6 +1,6 @@
 # NMU Program Operations – Sponsor Handoff
 
-Updated December 10, 2026 · Shared with NMU as a Google Doc.
+Updated December 11, 2026 · Shared with NMU as a Google Doc.
 
 ## Overview
 
@@ -97,6 +97,18 @@ We reviewed the app against the [OWASP Top 10 (2025)](https://top10.owasp.org/20
 | [A08 Software or Data Integrity Failures](https://top10.owasp.org/2025/A08_2025-Software_or_Data_Integrity_Failures/) | Session tokens are signed, so a changed cookie is rejected. Changes must come from the app's own site (origin check). Every write goes through server-side validation; uploads are capped at 5 MB and JSON bodies at 1 MB. | Code review; tests send invalid input and check it is refused. | Handled |
 | [A09 Security Logging and Alerting Failures](https://top10.owasp.org/2025/A09_2025-Security_Logging_and_Alerting_Failures/) | Program changes are recorded in the Airtable **Activity Log** (who, what, when). Server errors are written to Railway's logs. | Code review. | Open: failed sign-ins and permission denials aren't logged or alerted on. |
 | [A10 Mishandling of Exceptional Conditions](https://top10.owasp.org/2025/A10_2025-Mishandling_of_Exceptional_Conditions/) | One error handler catches every failure and returns a clear status (400, 403, 404, 413, 429, 502, 503). Airtable rate limits are retried automatically, and a failed program creation removes what it had written. | Tests cover Airtable rate-limit retries and missing fields. | Handled. Unexpected and Airtable errors return a generic message; the details go only to the server log. |
+
+### Review record
+
+| Item | Detail |
+| --- | --- |
+| Reviewer | Hyein Hwang (student team). She also built much of the app, so this is not an independent review. |
+| Date and version | 2026-12-10, `main` at commit `8f41b4e` |
+| Scope | Server (`server.js`, `airtable-store.js`, `airtable-client.js`), front end (`public/`), Railway settings and Airtable token scopes. Not in scope: Airtable's and Railway's own security, and a penetration test. |
+| Fixed and retested | A02 security headers and A10 error messages: fixed in commit `1dd13b1`, checked in Chrome and by the test suite (39 passing). |
+| Open findings | **Medium:** no password reset or multi-factor sign-in (A07). **Low:** failed sign-ins aren't logged or alerted on (A09); the sign-in lockout resets on restart (A07). |
+| Recommendation | **Go** for NMU staff and program planning data once the checklist above is complete. Before storing participant or family personal information, NMU should add multi-factor sign-in or have an outside reviewer assess the open findings. |
+| Risk accepted by | NMU, at handoff (see Handoff acceptance) |
 
 ### Known limits
 
